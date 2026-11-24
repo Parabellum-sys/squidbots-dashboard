@@ -39,11 +39,11 @@ class Gear:
         # Figures read elsewhere (the bots' gold, the level percentiles) kept in the same daily point: set by Vivant.
         self.extra = None
 
-    def get(self, now=None):
+    def get(self, now=None, start=True):
         """The last survey and the daily points; starts a new survey in the background when the last is an hour old."""
         now = now or time.time()
         with self.lock:
-            due = self.every and self.query and not self.running and now - (self.last.get("at") or 0) >= self.every
+            due = start and self.every and self.query and not self.running and now - (self.last.get("at") or 0) >= self.every
             if due:
                 self.running = True
                 threading.Thread(target=self._run, daemon=True).start()

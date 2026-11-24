@@ -18,6 +18,7 @@ from webapp import dbc, gear
 TOPICS = ("world", "economy", "monde")
 MAJOR = 1           # schema version this page understands: squidbot.<topic>/1
 WATCH_EVERY = 30    # seconds between two writes of watch.json
+WAKE = 60           # seconds the modules get to write their files again after a pause, before a survey keeps their gold and levels
 HISTORY_EVERY = 15 * 60
 HISTORY_KEEP = 48 * 3600
 WORLD_EVERY = 5 * 60
@@ -89,13 +90,14 @@ class Vivant:
         self.asked = 0.0        # last call of get(): the page polls every 15 s while it is shown
         self.resumed = 0.0      # when the watch began again after a pause
 
-    def unattended(self, running, stop, wake=60):
+    def unattended(self, running, stop, wake=WAKE):
         """The day's point without a visitor: when no survey ran this hour (no page open, no public copy), wake the modules,
         give them `wake` s to write world.json and economy.json again (gold, levels), then survey. Nothing on a stopped realm."""
         g = self.gear
         if not g.every or not g.query or g.running or time.time() - (g.last.get("at") or 0) < g.every or not running():
             return False
         with self.lock:
+            self.resumed = self.asked = time.time()     # the wake starts now: get() after it may survey
             self._watch(TOPICS)
         if stop.wait(wake) or not running():
             return False
@@ -225,7 +227,8 @@ class Vivant:
             out["loot"] = self._dungeon_loot(now)
             out["buys"] = self._auction_buys()
             self.gear.extra = lambda: day_extra(out)
-            out["gear"] = self.gear.get(now)
+            # Right after a pause world.json and economy.json are the old ones: the survey waits until the modules wrote again.
+            out["gear"] = self.gear.get(now, start=now - self.resumed >= WAKE - 5)
             if now - self.hourly[0] >= 300:
                 self.hourly = (now, dict(hourly_lines(self.ctx.coa_log) or {}, storeStatistics=self._store_statistics()))
             out["hourly"] = self.hourly[1] or {}

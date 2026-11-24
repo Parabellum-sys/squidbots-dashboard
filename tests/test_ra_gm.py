@@ -467,5 +467,22 @@ class UnattendedSurveyTest(unittest.TestCase):
         self.assertFalse(watch.unattended(running, stop, wake=5))
         self.assertEqual(asked, [1])
 
+
+class SurveyAfterWakeTest(unittest.TestCase):
+    def test_no_survey_on_the_old_files_of_a_pause(self):
+        from webapp import vivant
+        here = tempfile.mkdtemp()
+        realm = realms.Realm("coa", 1, "CoA", {"auth": "a", "characters": "c", "world": "w"}, here, here, [], here, "rndbot",
+                             here=here)
+        ctx = type("Ctx", (), {"realm": realm, "file": realm.file, "coa_log": os.path.join(here, "CoaBots.log"),
+                               "loot_log": os.path.join(here, "BotLoot.log"), "db": realm.db})()
+        watch = vivant.Vivant(ctx, query=lambda sql: [], squidbot_dir=here)
+        starts = []
+        watch.gear.get = lambda now, start=True: starts.append(start) or {}
+        watch.get()                                   # first call after a pause: the files are old, no survey
+        watch.resumed -= vivant.WAKE                  # a minute later the modules wrote again
+        watch.get()
+        self.assertEqual(starts, [False, True])
+
 if __name__ == "__main__":
     unittest.main()
