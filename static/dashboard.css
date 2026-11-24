@@ -917,3 +917,8 @@ dialog.armory-popup { width: min(1100px, calc(100vw - 32px)); max-width: none; m
 /* Living world, Equipment: the quality of the items worn, as one bar */
 .qbar { display: flex; height: 10px; min-width: 120px; border-radius: 2px; overflow: hidden; background: var(--hairline); }
 .qbar i { display: block; height: 100%; }
+/* Living world: folded cards (settings-like or detailed), opened on demand */
+details.fold > summary { cursor: pointer; font-family: var(--display); font-size: 13px; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--gold); padding: 4px 0; }
+details.fold[open] > summary { margin-bottom: 8px; }
+.progress-strip .figures { margin-bottom: 0; }

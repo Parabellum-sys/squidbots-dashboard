@@ -199,9 +199,11 @@ class Vivant:
             return _demo_loot(now) if self.demo else {"log": False}
         key = (stat.st_mtime_ns, stat.st_size)
         if self.loot[0] != key:
-            rows = dungeon_loot(path) or []
+            rows = loot_journal(path) or []
             self._name_creatures(rows)
             for row in rows:
+                if "map" not in row:
+                    continue
                 name = self.dbc.text("Map", row["map"], 5) if self.dbc else ""     # Map.dbc field 5: English name
                 row["mapName"] = name or None
                 row["bossName"] = self.creatures.get(row["boss"]) if row["boss"] else None
@@ -383,8 +385,9 @@ def loot_line(line):
     return row
 
 
-def dungeon_loot(path, keep=40, span=2 * 1024 * 1024):
-    """The last `keep` dungeon and raid finds of BotLoot.log, newest first, from its last `span` bytes; None without it."""
+def loot_journal(path, keep=40, span=2 * 1024 * 1024):
+    """BotLoot.log's newest finds, newest first, from its last `span` bytes: up to `keep` of each kind ("where": dungeon,
+    raid, world; a line without " map ..." is the world's, or an older module's). None without the file."""
     try:
         with open(path, "rb") as handle:
             handle.seek(0, os.SEEK_END)
@@ -395,14 +398,24 @@ def dungeon_loot(path, keep=40, span=2 * 1024 * 1024):
         return None
     if start:
         lines = lines[1:]
-    rows = []
+    rows, kept = [], {"dungeon": 0, "raid": 0, "world": 0}
     for line in reversed(lines):
         row = loot_line(line)
-        if row and "map" in row:
+        if not row:
+            continue
+        row["where"] = row.get("kind") or "world"
+        if kept[row["where"]] < keep:
+            kept[row["where"]] += 1
             rows.append(row)
-            if len(rows) == keep:
+            if all(n >= keep for n in kept.values()):
                 break
     return rows
+
+
+def dungeon_loot(path, keep=40, span=2 * 1024 * 1024):
+    """The last `keep` dungeon and raid finds only (the lines with " map ..."), newest first; None without the file."""
+    rows = loot_journal(path, keep, span)
+    return None if rows is None else [r for r in rows if "map" in r][:keep]
 
 
 # Hourly lines of CoaBots.log (logger playerbots.coa), newest wins:
@@ -653,7 +666,7 @@ def _demo_loot(now):
     names = {409: "Molten Core", 329: "Scholomance", 209: "Zul'Farrak", 469: "Blackwing Lair"}
     return {"log": True, "demo": True, "rows": [
         {"ts": int(now - 900 * (i + 1)), "bot": bot, "cls": cls, "level": level, "item": item, "itemId": entry, "quality": quality,
-         "ilvl": ilvl, "count": 1, "map": map_id, "kind": kind, "boss": 1, "mapName": names[map_id], "bossName": boss}
+         "ilvl": ilvl, "count": 1, "map": map_id, "kind": kind, "where": kind, "boss": 1, "mapName": names[map_id], "bossName": boss}
         for i, (bot, cls, level, item, entry, quality, ilvl, map_id, kind, boss) in enumerate(finds)]}
 
 

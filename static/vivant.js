@@ -4,7 +4,15 @@
 
 const VIVANT_WORDS = {
   en: {
-    tabs: { population: "Population", monde: "World life", economy: "Economy", equipment: "Equipment", groups: "Groups & dungeons", health: "Health", events: "Journal" },
+    tabs: { population: "Population", monde: "World life", economy: "Economy", equipment: "Equipment", groups: "Groups & dungeons", health: "Health & journal" },
+    journal: "Journal", details: "Details", settingsLike: "Souls and surnames (settings of the realm)",
+    lootAll: "All", lootWhere: { dungeon: "Dungeons", raid: "Raids", world: "World" }, lootMin: { 3: "Rare and better", 2: "Uncommon and better" },
+    lootWorld: "world", spreadOnStats: "The spread by level is on the Stats page.",
+    capitalsTitle: "Capitals, last hour", capFloor: "Freed from the floor", capStill: "Standing still, moved", capCapped: "Over the hour's cap",
+    capNoArrival: "No checked arrival", capZones: "Found in capitals", capOff: "City unstick is off: counted, not moved.", capNone: "No city squares line in CoaBots.log yet (once an hour).",
+    enchTitle: "Enchanters, last hour", enchOnline: "Online", enchTries: "Tries", enchPut: "Enchantments put on", enchDe: "Items disenchanted",
+    enchWhy: "Nothing put on", enchNone: "No enchanters line in CoaBots.log yet (once an hour).",
+    enchReasons: { noRecipe: "no recipe", noRod: "no rod", noReagent: "no reagent", noGold: "no gold", noGain: "no gain" },
     progress: "Progression", maxLevel: "Highest level", maxSince: t => "since " + t, medianLevel: "Median level, random bots", dungeonsToday: "Dungeon runs today",
     bgPlayed: "Battlegrounds today", enchantsHour: "Enchantments, last hour", botsGold: "Bots' gold", auctionsNow: "Auctions",
     hourlyAt: t => "line of " + t, bgStore: "needs Battleground.StoreStatistics.Enable = 1",
@@ -29,9 +37,9 @@ const VIVANT_WORDS = {
     king: n => "leader at " + n + " % health", stepOf: (a, b) => "step " + a + "/" + b, assaultAt: "assault",
     realNow: "Real groups in instances", simNow: "Simulated dungeons", bgNow: "Battlegrounds and arenas", bgSimOff: "Simulated battlegrounds: off.", bgSimTitle: "Simulated",
     noRealBg: "Nobody in a battleground or an arena right now.", lastReal: "Last real runs", lastSim: "Last simulated runs",
-    lootTitle: "The last 40 dungeon & raid finds", lootLevel: (c, l) => c + " · level " + l,
+    lootTitle: "Loot: the bots' latest finds", lootLevel: (c, l) => c + " · level " + l,
     lootOff: "The loot journal is off: Logger.playerbots.loot is not set in worldserver.conf (Chat & Loot page, Turn the journals on).",
-    lootNone: "No dungeon or raid loot in the journal yet. Uncommon items and better are noted, by a bot module that writes where an item dropped.",
+    lootNone: "Nothing for this filter in the journal yet. Dungeons and raids are told apart only by a bot module that writes where an item dropped.",
     lootDemo: "Made-up loot: the journal is not there.",
     dcRuns: "Dungeon Clear runs (detail)", parts: n => n + " dc on in a row", leader: "led by", noRealRun: "No real run since the server start.", noSim: "No simulated dungeon right now.", noBg: "No simulated battleground right now.",
     simOff: "Simulated dungeons are off: AiPlayerbot.CoaWorld.DungeonSim.Enable = 1 in playerbots.conf.",
@@ -78,7 +86,15 @@ const VIVANT_WORDS = {
     actionsSoon: "Commands to the bots (stop, resume, summon, unstuck) arrive with the module, through the world console.",
   },
   fr: {
-    tabs: { population: "Population", monde: "Vie du monde", economy: "Économie", equipment: "Équipement", groups: "Groupes et donjons", health: "Santé", events: "Journal" },
+    tabs: { population: "Population", monde: "Vie du monde", economy: "Économie", equipment: "Équipement", groups: "Groupes et donjons", health: "Santé et journal" },
+    journal: "Journal", details: "Détails", settingsLike: "Âmes et noms de famille (réglages du royaume)",
+    lootAll: "Tout", lootWhere: { dungeon: "Donjons", raid: "Raids", world: "Monde" }, lootMin: { 3: "Rare et mieux", 2: "Inhabituel et mieux" },
+    lootWorld: "monde", spreadOnStats: "La répartition par niveau est sur la page Stats.",
+    capitalsTitle: "Capitales, dernière heure", capFloor: "Sortis du sol", capStill: "Immobiles, déplacés", capCapped: "Au-delà du plafond de l’heure",
+    capNoArrival: "Arrivée non vérifiée", capZones: "Trouvés en capitale", capOff: "Le déblocage en ville est coupé : compté, pas déplacé.", capNone: "Pas encore de ligne city squares dans CoaBots.log (une par heure).",
+    enchTitle: "Enchanteurs, dernière heure", enchOnline: "En ligne", enchTries: "Essais", enchPut: "Enchantements posés", enchDe: "Objets désenchantés",
+    enchWhy: "Rien posé", enchNone: "Pas encore de ligne enchanters dans CoaBots.log (une par heure).",
+    enchReasons: { noRecipe: "pas de recette", noRod: "pas de bâtonnet", noReagent: "pas de composant", noGold: "pas d’or", noGain: "pas de gain" },
     progress: "Progression", maxLevel: "Niveau le plus haut", maxSince: t => "depuis " + t, medianLevel: "Niveau médian, bots aléatoires", dungeonsToday: "Donjons du jour",
     bgPlayed: "Champs de bataille du jour", enchantsHour: "Enchantements, dernière heure", botsGold: "Or des bots", auctionsNow: "Enchères",
     hourlyAt: t => "ligne de " + t, bgStore: "il faut Battleground.StoreStatistics.Enable = 1",
@@ -103,9 +119,9 @@ const VIVANT_WORDS = {
     king: n => "chef à " + n + " % de vie", stepOf: (a, b) => "étape " + a + "/" + b, assaultAt: "assaut",
     realNow: "Groupes réels en instance", simNow: "Donjons simulés", bgNow: "Champs de bataille et arènes", bgSimOff: "BG simulés : coupés.", bgSimTitle: "Simulés",
     noRealBg: "Personne en champ de bataille ou en arène en ce moment.", lastReal: "Derniers runs réels", lastSim: "Derniers runs simulés",
-    lootTitle: "Les 40 derniers butins de donjon et de raid", lootLevel: (c, l) => c + " · niveau " + l,
+    lootTitle: "Butin : les dernières trouvailles des bots", lootLevel: (c, l) => c + " · niveau " + l,
     lootOff: "Le journal du butin est coupé : Logger.playerbots.loot n’est pas réglé dans worldserver.conf (page Chat et butin, Activer les journaux).",
-    lootNone: "Aucun butin de donjon ou de raid dans le journal pour l’instant. Les objets inhabituels et mieux sont notés, par un module de bots qui écrit où l’objet est tombé.",
+    lootNone: "Rien pour ce filtre dans le journal pour l’instant. Donjons et raids ne se distinguent qu’avec un module de bots qui écrit où l’objet est tombé.",
     lootDemo: "Butin factice : le journal est absent.",
     dcRuns: "Runs Dungeon Clear (détail)", parts: n => n + " dc on à la suite", leader: "mené par", noRealRun: "Aucun run réel depuis le démarrage du serveur.", noSim: "Aucun donjon simulé en ce moment.", noBg: "Aucun champ de bataille simulé en ce moment.",
     simOff: "Les donjons simulés sont coupés : AiPlayerbot.CoaWorld.DungeonSim.Enable = 1 dans playerbots.conf.",
@@ -185,13 +201,18 @@ function renderVivant() {
   host.innerHTML = banners + progressStrip(w) + '<div class="tabs" role="tablist">' + tabs + '</div><div id="vivantBody"></div>';
   const vbody = document.getElementById("vivantBody");
   // A file the realm does not write: say which option makes it, never made-up or zero figures (the Pilot, 09/11).
-  const topic = { population: "world", monde: "monde", economy: "economy", groups: "groups", health: "world", events: "events" }[VIVANT_TAB];   // equipment: the database
+  if (!w.tabs[VIVANT_TAB]) VIVANT_TAB = "population";
+  const topic = { population: "world", monde: "monde", economy: "economy", groups: "groups", health: "world" }[VIVANT_TAB];   // equipment: the database
   if ((VIVANT.missing || []).includes(topic)) {
     const say = topic === "groups" ? w.noDataYet : w.missing(w.files[topic], OPTION_KEYS[topic]);
     vbody.innerHTML = '<section class="card"><p class="empty">' + esc(say) + "</p></section>" + (VIVANT_TAB === "health" ? liveLogCard(w) : "");
     if (VIVANT_TAB === "health") showLiveLog(w);
-  } else ({ population: vivantPopulation, monde: vivantMonde, economy: vivantEconomy, equipment: vivantEquipment, groups: vivantGroups, health: vivantHealth,
-    events: vivantEvents })[VIVANT_TAB](vbody, w);
+  } else ({ population: vivantPopulation, monde: vivantMonde, economy: vivantEconomy, equipment: vivantEquipment, groups: vivantGroups, health: vivantHealth })[VIVANT_TAB](vbody, w);
+  if (VIVANT_TAB === "health") {           // the world's journal, under the health of the world (6 tabs became 5)
+    vbody.insertAdjacentHTML("beforeend", capitalsCard(w) + '<div id="vvEvents"></div>');
+    vivantEvents(document.getElementById("vvEvents"), w);
+  }
+  restoreFolds(vbody);
   const q = document.getElementById("vvLogQ");
   if (q && typing) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
@@ -226,8 +247,8 @@ function vivantPopulation(body, w) {
     '<div class="grid two"><section class="card"><h2>' + esc(w.zones) + '</h2><div id="vvZones"></div></section>' +
     '<section class="card"><h2>' + esc(w.activities) + '</h2><div class="splits" id="vvActs"></div>' +
     '<h2 class="later">' + esc(w.capitals) + '</h2><div class="splits" id="vvCaps"></div>' +
-    '<h2 class="later">' + esc(w.souls) + '</h2><div class="splits" id="vvSouls"></div>' +
-    '<h2 class="later">' + esc(w.surnames) + '</h2><div id="vvSurname"></div></section></div>';
+    fold("souls", w.settingsLike, '<h2 class="later">' + esc(w.souls) + '</h2><div class="splits" id="vvSouls"></div>' +
+      '<h2 class="later">' + esc(w.surnames) + '</h2><div id="vvSurname"></div>') + "</section></div>";
   const sides = z => { const f = z.faction || {}; return f.alliance == null && f.horde == null ? "" : w.alliance + " " + num(f.alliance || 0) + " · " + w.horde + " " + num(f.horde || 0); };
   if (d.leveling && document.getElementById("vvHourly")) levelCharts(w, d.leveling);
   if (ev && ev.zones && ev.zones.length)
@@ -285,8 +306,7 @@ function levelingCard(w, lv) {
   return '<section class="card"><h2>' + esc(w.leveling) + '</h2><p class="meta"><strong>' + esc(lv.catchUp ? w.catchOn : w.catchOff) + "</strong>" +
     (lv.catchUp ? " · " + esc(lv.front ? w.frontIs(lv.front, num(lv.humans || 0)) : w.noFront(num(lv.humans || 0))) : "") +
     (lv.surveyedAt ? " · " + esc(w.surveyed(ago(lv.surveyedAt))) : "") + "</p>" +
-    '<p class="meta">' + esc(w.byLevel) + " · " + esc(w.pcts(pct(.1), pct(.5), pct(.9))) + '</p><div class="lvbars">' + bars + "</div>" +
-    '<div class="lvaxis"><span>1</span><span>' + bots.length + "</span></div>" +
+    '<p class="meta">' + esc(w.byLevel) + " · " + esc(w.pcts(pct(.1), pct(.5), pct(.9))) + " · " + esc(w.spreadOnStats) + "</p>" +
     '<h2 class="later">' + esc(w.hourlyTitle) + '</h2><div class="chart" id="vvHourly"></div></section>';
 }
 
@@ -409,12 +429,13 @@ function vivantEconomy(body, w) {
     '<div class="grid two"><section class="card"><h2>' + esc(w.orders) + "</h2>" + table("<th>" + esc(w.item) + '</th><th class="r">' + esc(w.gold) +
       "</th><th></th><th></th>", orderRows, why("craft_orders", "CraftOrders")) + "</section>" +
     '<section class="card"><h2>' + esc(w.auctionsWeek) + '</h2><div class="chart" id="vvAh"></div></section></div>' +
-    '<div class="grid two"><section class="card"><h2>' + esc(w.smelt) + "</h2>" + (d.smelt_24h == null ? '<p class="empty">' + esc(w.soon) + "</p>" :
+    enchantersCard(w) +
+    fold("eco", w.details, '<div class="grid two"><section class="card"><h2>' + esc(w.smelt) + "</h2>" + (d.smelt_24h == null ? '<p class="empty">' + esc(w.soon) + "</p>" :
       table("<th>" + esc(w.item) + '</th><th class="r">' + esc(w.qty) + "</th>", smeltRows, w.needs("Materials"))) + "</section>" +
     '<section class="card"><h2>' + esc(w.disenchant) + "</h2>" + (d.disenchant_24h == null ? '<p class="empty">' + esc(w.soon) + "</p>" :
       table("<th>" + esc(w.item) + '</th><th class="r">' + esc(w.qty) + "</th>", deRows, w.needs("Materials"))) + "</section></div>" +
     '<div class="grid two"><section class="card"><h2>' + esc(w.clock) + "</h2>" + clockHtml + "</section>" +
-    '<section class="card"><h2>' + esc(w.ahbot) + "</h2>" + ahHtml + "</section></div>";
+    '<section class="card"><h2>' + esc(w.ahbot) + "</h2>" + ahHtml + "</section></div>", true);
   lineChart(document.getElementById("vvAh"), d.history || [], { value: p => p.auctions, label: w.auctionsWeek, unit: "" });
 }
 
@@ -569,21 +590,70 @@ function vivantGroups(body, w) {
       (!bg ? '<p class="meta">' + esc(w.bgSimOff) + "</p>" : '<h2 class="later">' + esc(w.bgSimTitle) + "</h2>" + (bgRunning || note(w.noBg)) +
         '<p class="meta">' + esc(w.bgToday(num(bt.matches || 0), num(bt.allianceWins || 0), num(bt.hordeWins || 0), num(bt.honor || 0))) + "</p>" +
         (bgLast ? table("", bgLast) : "")) + "</section>" +
-    (dc.length ? lastRunsCard(w, dc).replace(esc(w.lastRuns), esc(w.dcRuns)) : "") + dungeonLootCard(w, VIVANT.loot);
+    lootCard(w, VIVANT.loot) + (dc.length ? fold("dc", w.dcRuns, lastRunsCard(w, dc).replace(esc(w.lastRuns), esc(w.dcRuns)), true) : "");
 }
 
-// The bots' last dungeon and raid finds (BotLoot.log lines ending with " map M dungeon|raid boss E").
-function dungeonLootCard(w, loot) {
+// Folded cards: a <details> whose open state lives across the page's refreshes (every 15 s).
+const FOLDS_OPEN = new Set();
+function fold(key, title, html, card) {
+  return '<details class="fold' + (card ? " card" : "") + '" data-fold="' + key + '"' + (FOLDS_OPEN.has(key) ? " open" : "") + "><summary>" + esc(title) + "</summary>" + html + "</details>";
+}
+function restoreFolds(root) {
+  root.querySelectorAll("details[data-fold]").forEach(d => d.addEventListener("toggle", () => (d.open ? FOLDS_OPEN.add(d.dataset.fold) : FOLDS_OPEN.delete(d.dataset.fold))));
+}
+
+// Capitals (CoA SquidBot's hourly "city squares" line of CoaBots.log): bots freed from the floor or standing still.
+function capitalsCard(w) {
+  const c = (VIVANT.hourly || {}).capitals;
+  const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (!c) return '<section class="card"><h2>' + esc(w.capitalsTitle) + '</h2><p class="empty">' + esc(w.capNone) + "</p></section>";
+  return '<section class="card"><h2>' + esc(w.capitalsTitle) + '</h2><p class="meta">' + esc(w.hourlyAt(hhmm(c.at))) + (c.off ? " · " + esc(w.capOff) : "") + "</p>" +
+    vivantFigures([[w.capFloor, num(c.floor), ""], [w.capStill, num(c.still), ""], [w.capCapped, num(c.capped), ""], [w.capNoArrival, num(c.noArrival), ""]]) +
+    (c.zones.length ? '<p class="meta">' + esc(w.capZones) + " : " + esc(c.zones.map(z => z[0] + " " + z[1]).join(", ")) + "</p>" : "") + "</section>";
+}
+
+// Enchanters (CoA Economy's hourly line of CoaBots.log): what the bots' enchanters put on, and why not.
+function enchantersCard(w) {
+  const e = (VIVANT.hourly || {}).enchanters;
+  const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (!e) return '<section class="card"><h2>' + esc(w.enchTitle) + '</h2><p class="empty">' + esc(w.enchNone) + "</p></section>";
+  const why = Object.keys(w.enchReasons).filter(k => e[k]).map(k => w.enchReasons[k] + " " + num(e[k])).join(", ");
+  return '<section class="card"><h2>' + esc(w.enchTitle) + '</h2><p class="meta">' + esc(w.hourlyAt(hhmm(e.at))) + "</p>" +
+    vivantFigures([[w.enchOnline, num(e.online), ""], [w.enchTries, num(e.tries), ""], [w.enchPut, num(e.enchanted), ""], [w.enchDe, num(e.disenchanted), ""]]) +
+    (why ? '<p class="meta">' + esc(w.enchWhy) + " : " + esc(why) + "</p>" : "") + "</section>";
+}
+
+// One loot card (BotLoot.log): where (dungeon, raid, world) and how good (rare+, or uncommon+ once the module notes them).
+let LOOT_WHERE = "", LOOT_MIN = 3;
+function lootCard(w, loot) {
   if (!loot) return "";
   const classes = (typeof LAST !== "undefined" && LAST && LAST.classNames) || {};
-  const rows = (loot.rows || []).map(r => "<tr><td>" + qualityName(r.item, r.quality) + (r.count > 1 ? " x" + r.count : "") +
+  const all = (loot.rows || []).filter(r => r.quality >= LOOT_MIN);
+  const shown = all.filter(r => !LOOT_WHERE || r.where === LOOT_WHERE).slice(0, 40);
+  const pills = '<div class="tabs" role="tablist">' + ["", "dungeon", "raid", "world"].map(k => '<button type="button" data-lwhere="' + k + '" aria-selected="' +
+    (k === LOOT_WHERE) + '">' + esc(k ? w.lootWhere[k] : w.lootAll) + (k ? " · " + all.filter(r => r.where === k).length : "") + "</button>").join("") +
+    ' <select data-lmin aria-label="quality">' + [3, 2].map(q => '<option value="' + q + '"' + (q === LOOT_MIN ? " selected" : "") + ">" + esc(w.lootMin[q]) + "</option>").join("") +
+    "</select></div>";
+  const rows = shown.map(r => "<tr><td>" + qualityName(r.item, r.quality) + (r.count > 1 ? " x" + r.count : "") +
     '<div class="meta">ilvl ' + r.ilvl + "</div></td><td>" + esc(r.bot) + '<div class="meta">' + esc(w.lootLevel(classes[r.cls] || "#" + r.cls, r.level)) +
-    "</div></td><td>" + esc(r.mapName || "#" + r.map) + (r.kind === "raid" ? ' <span class="meta">raid</span>' : "") +
+    "</div></td><td>" + (r.map === undefined ? '<span class="meta">' + esc(w.lootWorld) + "</span>" : esc(r.mapName || "#" + r.map) + (r.kind === "raid" ? ' <span class="meta">raid</span>' : "")) +
     (r.bossName ? '<div class="meta">' + esc(r.bossName) + "</div>" : "") + '</td><td class="r meta">' + esc(ago(r.ts)) + "</td></tr>").join("");
   const body = !loot.log ? '<p class="empty">' + esc(w.lootOff) + "</p>" : rows ? '<div class="scroll loot-list"><table><tbody>' + rows + "</tbody></table></div>" :
     '<p class="empty">' + esc(w.lootNone) + "</p>";
-  return '<section class="card"><h2>' + esc(w.lootTitle) + "</h2>" + (loot.demo ? '<p class="meta">' + esc(w.lootDemo) + "</p>" : "") + body + "</section>";
+  return '<section class="card"><h2>' + esc(w.lootTitle) + "</h2>" + (loot.demo ? '<p class="meta">' + esc(w.lootDemo) + "</p>" : "") + (loot.log ? pills : "") + body + "</section>";
 }
+
+document.addEventListener("click", event => {
+  const pill = event.target.closest("[data-lwhere]");
+  if (!pill) return;
+  LOOT_WHERE = pill.dataset.lwhere;
+  renderVivant();
+});
+document.addEventListener("change", event => {
+  if (!event.target.matches("[data-lmin]")) return;
+  LOOT_MIN = Number(event.target.value);
+  renderVivant();
+});
 
 const KIND_COLORS = { invasion: "var(--horde)", rush: "#c96b3a", server_first: "var(--gold-bright)", guild: "var(--accent)", stuck: "#d6a03f",
   unstuck: "#7d9cc4", boss: "#b36df2", wipe: "var(--horde)", order: "var(--gold)", error: "#ff5a5a" };
@@ -597,7 +667,7 @@ function vivantEvents(body, w) {
     (k === VIVANT_KIND) + '">' + esc(k ? (w.kind[k] || k) : w.allKinds) + (k ? " · " + rows.filter(e => e.kind === k).length : "") + "</button>").join("") + "</div>";
   const lines = shown.map(e => '<tr><td class="meta">' + esc(ago(e.at)) + '</td><td><span style="color:' + (KIND_COLORS[e.kind] || "var(--text-muted)") + '">' +
     esc(w.kind[e.kind] || e.kind) + "</span></td><td>" + (e.bot ? "<strong>" + esc(e.bot) + "</strong> " : "") + esc(e.text) + "</td></tr>").join("");
-  body.innerHTML = '<section class="card"><h2>' + esc(w.tabs.events) + '</h2><p class="meta">' + esc(w.eventsHelp) + "</p>" + pills +
+  body.innerHTML = '<section class="card"><h2>' + esc(w.journal) + '</h2><p class="meta">' + esc(w.eventsHelp) + "</p>" + pills +
     (lines ? '<div class="scroll"><table><tbody>' + lines + "</tbody></table></div>" : '<p class="empty">' + esc(w.noEvent) + "</p>") + "</section>";
 }
 
@@ -633,7 +703,7 @@ function vivantHealth(body, w) {
     [h.stuck ? w.stuck : stuckLabel(w, (day || {}).since), stuckCount, h.stuck ? "" : day ? (day.journal ? w.fromEvents : "") : w.soon], [w.players, num(d.players), ""], [w.online, num(d.online), ""]]) +
     '<div class="grid two"><section class="card"><h2>' + esc(w.tickChart) + '</h2><div class="chart" id="vvTick"></div></section>' +
     '<section class="card"><h2>' + esc(w.botsChart) + '</h2><div class="chart" id="vvBots"></div></section></div>' +
-    '<div class="grid two"><section class="card"><h2>' + esc(w.strategies) + '</h2><div id="vvStrat"></div></section>' +
+    '<div class="grid two"><section class="card">' + fold("strat", w.strategies, '<div id="vvStrat"></div>') + "</section>" +
     '<section class="card"><h2>' + esc(w.stuckList) + "</h2>" + (!h.stuck ? stuckJournal : stuck ? '<div class="scroll"><table><tbody>' + stuck + "</tbody></table></div>"
       : '<p class="empty">' + esc(w.noStuck) + "</p>") + '<p class="meta">' + esc(w.actionsSoon) + "</p></section></div>" +
     liveLogCard(w);

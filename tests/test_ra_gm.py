@@ -243,6 +243,15 @@ class DungeonLootTest(unittest.TestCase):
         uncommon = "2026-11-24 10:04:00 Torgan (class 1 level 45) looted Troll Protector (9629) quality 2 ilvl 47 x1 map 209 dungeon boss 7273"
         self.assertEqual(vivant.dungeon_loot(self.journal([uncommon]))[0]["quality"], 2)   # every quality of the journal
 
+    def test_one_journal_every_kind(self):
+        from webapp import vivant
+        rows = vivant.loot_journal(self.journal(self.LINES))
+        self.assertEqual([(r["bot"], r["where"]) for r in rows],
+                         [("Mirela", "dungeon"), ("Torgan", "dungeon"), ("Ilyssa", "world"), ("Grimhold", "raid")])
+        many = vivant.loot_journal(self.journal(self.LINES * 50), keep=40)
+        self.assertEqual(sorted({r["where"]: sum(1 for x in many if x["where"] == r["where"]) for r in many}.items()),
+                         [("dungeon", 40), ("raid", 40), ("world", 40)])
+
     def test_old_format_and_no_journal(self):
         from webapp import vivant
         self.assertEqual(vivant.dungeon_loot(self.journal([self.LINES[1]])), [])
