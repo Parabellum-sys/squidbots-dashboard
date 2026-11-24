@@ -378,5 +378,28 @@ class PublicCopyTest(unittest.TestCase):
         self.assertEqual(left, [])
 
 
+
+class PublicLivingWorldTest(unittest.TestCase):
+    def test_public_copy_drops_logs_errors_demo_and_possible_player_names(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("squidbots_public", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "squidbots.py"))
+        sb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sb)
+        payload = {"demo": ["monde"], "missing": [], "log": ["C:/x error"], "events": [{"text": "x"}], "monde": {"server_firsts": [{"by": "Real"}]},
+                   "economy": {"error": "mysql at C:/db", "orders": [{"buyer": "Real", "bot": "Thorgal"}]},
+                   "world": {"groups": {"running": [{"leader": "Real", "players": 1}]}}, "groups": {"dc": [{"players": ["Real"], "comp": [{"name": "Bot"}]}]},
+                   "gear": {"error": "x", "bands": []}}
+        out = sb.public_vivant(payload)
+        text = json.dumps(out)
+        self.assertNotIn("Real", text)
+        self.assertNotIn("error", text)
+        self.assertNotIn("log", out)
+        self.assertIsNone(out["monde"])
+        self.assertEqual(out["missing"], ["monde"])
+        self.assertEqual(out["world"]["groups"]["running"][0]["players"], 1)
+        self.assertIn("Thorgal", text)
+        self.assertIn("Bot", text)
+        self.assertIn("static/vivant.js", sb.public_files())
+
 if __name__ == "__main__":
     unittest.main()

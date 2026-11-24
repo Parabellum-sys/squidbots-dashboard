@@ -1,6 +1,7 @@
-/* The living world (CoA Bots 3.0): what the bots do, from the files SquidBot writes.
-   Private page, on this PC only. Reads /api/vivant (webapp/vivant.py), which answers with made-up figures,
-   marked "demo", for each topic the module does not write yet. Uses server.js (SW, coins, ago, getJson). */
+/* The living world (CoA Bots 3.0): what the bots do, from the files SquidBot writes. Read only.
+   The local page asks the dashboard (webapp/vivant.py); the public copy reads vivant.json beside stats.json, the same
+   figures without the live log, the events journal, error texts or names that may be real players'. Uses SW, coins,
+   ago and getJson of the server pages' script, which the public copy carries for this page alone. */
 
 const VIVANT_WORDS = {
   en: {
@@ -16,7 +17,7 @@ const VIVANT_WORDS = {
     progress: "Progression", maxLevel: "Highest level", maxSince: t => "since " + t, medianLevel: "Median level, random bots", dungeonsToday: "Dungeon runs today",
     bgPlayed: "Battlegrounds today", enchantsHour: "Enchantments, last hour", botsGold: "Bots' gold", auctionsNow: "Auctions",
     hourlyAt: t => "line of " + t, bgStore: "needs Battleground.StoreStatistics.Enable = 1", bgUnread: "the battlegrounds table could not be read (dashboard output)",
-    gearTitle: "How the random bots are geared, by level band", gearBots: "Bots surveyed", gearIlvl: "Average item level worn", gearEmpty: "Empty slots",
+    gearTitle: "How the random bots are geared, by level band", gearBots: "Bots surveyed (played at least once, online or not)", gearIlvl: "Average item level worn", gearEmpty: "Empty slots",
     gearSelf: "Made by the bot itself", gearOther: "Made by another", gearAt: t => "surveyed " + t + " ago, once an hour",
     gearHead: ["Levels", "Bots", "Avg level", "Avg item level", "Empty slots", "Quality of the items worn", "Self-made", "By another", "Enchanted"],
     gearEnch: "Enchanted pieces",
@@ -102,7 +103,7 @@ const VIVANT_WORDS = {
     progress: "Progression", maxLevel: "Niveau le plus haut", maxSince: t => "depuis " + t, medianLevel: "Niveau médian, bots aléatoires", dungeonsToday: "Donjons du jour",
     bgPlayed: "Champs de bataille du jour", enchantsHour: "Enchantements, dernière heure", botsGold: "Or des bots", auctionsNow: "Enchères",
     hourlyAt: t => "ligne de " + t, bgStore: "il faut Battleground.StoreStatistics.Enable = 1", bgUnread: "table des champs de bataille illisible (sortie du dashboard)",
-    gearTitle: "L’équipement des bots aléatoires, par tranche de niveaux", gearBots: "Bots relevés", gearIlvl: "Niveau d’objet moyen porté", gearEmpty: "Emplacements vides",
+    gearTitle: "L’équipement des bots aléatoires, par tranche de niveaux", gearBots: "Bots relevés (ont joué au moins une fois, en ligne ou non)", gearIlvl: "Niveau d’objet moyen porté", gearEmpty: "Emplacements vides",
     gearSelf: "Fabriqué par le bot lui-même", gearOther: "Fabriqué par un autre", gearAt: t => "relevé il y a " + t + ", une fois par heure",
     gearHead: ["Niveaux", "Bots", "Niveau moyen", "Niveau d’objet moyen", "Emplacements vides", "Qualité des objets portés", "Fait soi-même", "Par un autre", "Enchantées"],
     gearEnch: "Pièces enchantées",
@@ -177,14 +178,15 @@ const VIVANT_WORDS = {
   },
 };
 const VW = () => VIVANT_WORDS[lang] || VIVANT_WORDS.en;
-let VIVANT = null, VIVANT_TAB = "population", vivantTimer = null;
+let VIVANT = null, VIVANT_TAB = "population", vivantTimer = null, VIVANT_API = null;
+/* private:start */VIVANT_API = "/api/vivant";/* private:end */
 const SOUL_COLORS = { lazy: "var(--text-muted)", quester: "var(--gold)", wanderer: "#7d9cc4", trader: "var(--accent)", pvp: "var(--horde)" };
 const ACT_COLORS = { quest: "var(--gold)", grind: "#c96b3a", camp: "#a0522d", city: "var(--accent)", travel: "#7d9cc4", flight: "#9fb8d8",
   wander_random: "#6b8f71", wander_npc: "#8fbf8f", rest: "#8a8070", fish: "#3fa7d6", gather: "#5aa05a", pvp: "var(--horde)", dungeon: "#b36df2", idle: "var(--text-muted)" };
 let VIVANT_LOGQ = "";
 
 async function loadVivant() {
-  VIVANT = await getJson("/api/vivant").catch(error => ({ error: String(error) }));
+  VIVANT = await getJson(VIVANT_API || realmFile("vivant.json")).catch(error => ({ error: String(error) }));
   renderVivant();
 }
 
@@ -217,8 +219,8 @@ function renderVivant() {
     if (VIVANT_TAB === "health") showLiveLog(w);
   } else ({ population: vivantPopulation, monde: vivantMonde, economy: vivantEconomy, equipment: vivantEquipment, groups: vivantGroups, loot: vivantLoot, health: vivantHealth })[VIVANT_TAB](vbody, w);
   if (VIVANT_TAB === "health") {           // the world's journal, under the health of the world (6 tabs became 5)
-    vbody.insertAdjacentHTML("beforeend", capitalsCard(w) + '<div id="vvEvents"></div>');
-    vivantEvents(document.getElementById("vvEvents"), w);
+    vbody.insertAdjacentHTML("beforeend", capitalsCard(w) + (PUBLIC ? "" : '<div id="vvEvents"></div>'));
+    if (!PUBLIC) vivantEvents(document.getElementById("vvEvents"), w);
   }
   restoreFolds(vbody);
   const q = document.getElementById("vvLogQ");
@@ -762,6 +764,7 @@ function vivantHealth(body, w) {
 }
 
 function liveLogCard(w) {
+  if (PUBLIC) return "";                 // raw log lines: the local page only
   return '<section class="card"><h2>' + esc(w.liveLog) + '</h2><p class="meta">' + esc(w.logHelp) + '</p><input id="vvLogQ" type="search" placeholder="' + esc(w.logFilter) +
     '" value="' + esc(VIVANT_LOGQ) + '"><pre class="livelog" id="vvLog"></pre></section>';
 }

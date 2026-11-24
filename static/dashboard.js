@@ -295,13 +295,10 @@ try {
   if (stored === "fr" || stored === "en") lang = stored;
 } catch (error) { /* private window: English it is */ }
 let W = WORDS[lang];
-/* private:start */// The private dashboard has all the loot in one place, Living world > General loot (the user, 24/11): the Chat page
-// keeps the chat only. The public copy has no Living world, so its Chat & Loot page keeps the notable finds.
-if (!PUBLIC) {
-  for (const words of Object.values(WORDS)) { words.navChat = words.navChatOnly; words.pageTitles.chat = words.navChatOnly; }
-  const lootCard = document.getElementById("lootCard");
-  if (lootCard) lootCard.remove();
-}/* private:end */
+// All the loot in one place, Living world > General loot (the user, 24/11): the Chat page keeps the chat only,
+// in the public copy too (Living world is public since the same day, read only).
+for (const words of Object.values(WORDS)) { words.navChat = words.navChatOnly; words.pageTitles.chat = words.navChatOnly; }
+{ const lootCard = document.getElementById("lootCard"); if (lootCard) lootCard.remove(); }
 
 const NS = "http://www.w3.org/2000/svg";
 let nf = new Intl.NumberFormat(W.locale);
@@ -367,7 +364,7 @@ for (const node of document.querySelectorAll(".ico[data-icon]")) {
 
 /* ---------------- pages ---------------- */
 // The public copy is read-only: no settings, and no armory (it asks the game database, see static/armory.js).
-const PRIVATE_PAGES = ["settings", "armory", "server", "vivant", "market", "gm"];
+const PRIVATE_PAGES = ["settings", "armory", "server", "market", "gm"];
 const PAGES = ["realms", "world", "bots", "stats", "chat", "pvp", "server", "vivant", "market", "gm", "settings", "armory"]
   .filter(page => !PUBLIC || !PRIVATE_PAGES.includes(page));
 if (PUBLIC) {
@@ -384,8 +381,8 @@ function hashParts() {
 let PAGE = "world";
 function showPage() {
   const wanted = hashParts()[0];
-  /* private:start */// Old links to the loot (and a short "#loot") open Living world > General loot.
-  if (!PUBLIC && wanted === "loot") { location.replace("#vivant/loot"); return; }/* private:end */
+  // Old links to the loot (and a short "#loot") open Living world > General loot.
+  if (wanted === "loot") { location.replace("#vivant/loot"); return; }
   PAGE = PAGES.includes(wanted) && !(wanted === "realms" && REALMS && REALMS.length < 2) ? wanted : "world";
   for (const page of document.querySelectorAll(".page")) page.hidden = page.dataset.page !== PAGE;
   for (const link of document.querySelectorAll(".nav-link")) {
@@ -399,8 +396,8 @@ function showPage() {
   /* private:start */if (PAGE === "chat") { loadFeed(); renderBotLang(); renderLogSetup("logSetupChat"); }
   if (PAGE === "pvp") { renderLogSetup("logSetupPvp"); renderArenaBots(); renderPvpSetup(); }
   if (PAGE === "armory" && typeof renderArmory === "function") renderArmory();
-  if (typeof showServerPage === "function") showServerPage(PAGE);
-  if (typeof showVivantPage === "function") showVivantPage(PAGE);/* private:end */
+  if (typeof showServerPage === "function") showServerPage(PAGE);/* private:end */
+  if (typeof showVivantPage === "function") showVivantPage(PAGE);
 }
 window.addEventListener("hashchange", showPage);
 

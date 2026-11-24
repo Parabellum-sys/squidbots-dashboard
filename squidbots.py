@@ -1239,6 +1239,52 @@ PUBLIC_KEYS = ("realm", "build", "generatedAt", "generatedTs", "totals", "sessio
                "loot", "classes", "levels", "specs")
 
 
+def vivant_payload(ctx):
+    """Living world's figures of a realm, its zones named (the modules give zone ids: AreaTable.dbc names them)."""
+    payload = ctx.vivant.get()
+    places = [z for topic, key in (("world", "zones"), ("monde", "invasions"), ("monde", "rushes"))
+              if topic not in payload["demo"] for z in (payload.get(topic) or {}).get(key) or [] if isinstance(z, dict) and z.get("zone")]
+    if "world" not in payload["demo"] and isinstance((payload.get("world") or {}).get("everyone"), dict):
+        places += [z for z in payload["world"]["everyone"].get("zones") or [] if isinstance(z, dict) and z.get("zone")]
+    if places:
+        names = _armory_names()[2]
+        for zone in places:
+            if not zone.get("name"):
+                zone["name"] = names.get(zone.get("zone"), "")
+    return payload
+
+
+# Living world in the public copy: read only, and never the live log (raw lines), the events journal (free text),
+# an error text (paths, SQL), made-up demo figures, or a name that may be a real player's (the buyer of a craft
+# order, a group's leader, who did a server first or a guild order, the players of a Dungeon Clear run).
+PUBLIC_VIVANT_DROP = ("log", "events")
+PUBLIC_VIVANT_NAMES = ("buyer", "leader", "by")
+
+
+def public_vivant(payload):
+    data = json.loads(json.dumps(payload))
+    for key in PUBLIC_VIVANT_DROP:
+        data.pop(key, None)
+    for topic in data.get("demo") or []:
+        data[topic] = None
+        data.setdefault("missing", []).append(topic)
+    data["demo"] = []
+
+    def clean(node):
+        if isinstance(node, dict):
+            for key in list(node):
+                if key in ("error", "module") or key in PUBLIC_VIVANT_NAMES \
+                        or (key == "players" and isinstance(node[key], list)):
+                    del node[key]
+                else:
+                    clean(node[key])
+        elif isinstance(node, list):
+            for item in node:
+                clean(item)
+    clean(data)
+    return data
+
+
 def public_copy(data):
     """Stats for the public page. Never: real players' chat, memory, crashes, the watch journal,
     paths, configuration or error text."""
@@ -1259,8 +1305,11 @@ def public_copy(data):
 PRIVATE_JS = re.compile(r"/\* private:start \*/.*?/\* private:end \*/", re.S)
 PRIVATE_HTML = re.compile(r"<!-- private:start -->.*?<!-- private:end -->", re.S)
 # Nothing of the kind may survive into a public file; publishing stops if one does.
-PRIVATE_LEFT = re.compile(r"/api/|private:(?:start|end)|server\.js|vivant\.js|"
-                          r"id=\"(?:settings|feedCard|artPrompt|artPanel|serverPage|vivantPage|marketPage|gmPage)\"")
+PRIVATE_LEFT = re.compile(r"/api/|private:(?:start|end)|server\.js|"
+                          r"id=\"(?:settings|feedCard|artPrompt|artPanel|serverPage|marketPage|gmPage)\"")
+# The server pages' script is private; Living world (public since 24/11, read only) needs only its first helpers:
+# the words (SW), ago, coins, the quality colours and getJson, which end where the server's health begins.
+SERVER_HELPERS = re.compile(r"(const SERVER_WORDS = .*?)/\* -+ server health", re.S)
 
 
 def public_files():
@@ -1271,12 +1320,17 @@ def public_files():
     script = PRIVATE_JS.sub("", read("static", "dashboard.js").decode("utf-8"))
     script = script.replace('const API = "/api/stats";', 'const API = "stats.json";', 1)                    .replace('const PVP_API = "/api/pvp";', 'const PVP_API = "pvp.json";', 1)                    .replace("const PUBLIC = false;", "const PUBLIC = true;", 1)                    .replace('const REALMS_API = "/api/realms";', 'const REALMS_API = "realms.json";', 1)
     style = read("static", "dashboard.css")
+    helpers = SERVER_HELPERS.search(read("static", "server.js").decode("utf-8"))
+    if not helpers:
+        raise RuntimeError("the helpers of server.js were not found for the public vivant.js")
+    living = "/* Helpers of the server pages, for Living world. */\n" + helpers.group(1) + "\n" \
+        + PRIVATE_JS.sub("", read("static", "vivant.js").decode("utf-8"))
     page = PRIVATE_HTML.sub("", read("index.html").decode("utf-8"))
     # A visitor's browser keeps the old script and style otherwise: name each by its content.
-    for name, body in (("dashboard.js", script.encode("utf-8")), ("dashboard.css", style)):
+    for name, body in (("dashboard.js", script.encode("utf-8")), ("dashboard.css", style), ("vivant.js", living.encode("utf-8"))):
         page = page.replace('"static/%s"' % name,
                             '"static/%s?v=%s"' % (name, hashlib.sha1(body).hexdigest()[:10]), 1)
-    for name, text in (("index.html", page), ("dashboard.js", script)):
+    for name, text in (("index.html", page), ("dashboard.js", script), ("vivant.js", living)):
         left = PRIVATE_LEFT.search(text)
         if left:
             raise RuntimeError("private code left in the public %s: %r" % (name, left.group(0)))
@@ -1284,7 +1338,7 @@ def public_files():
         raise RuntimeError("the public dashboard.js is not switched to its public mode")
 
     files = {"index.html": page.encode("utf-8"), "static/dashboard.js": script.encode("utf-8"),
-             "static/dashboard.css": style}
+             "static/dashboard.css": style, "static/vivant.js": living.encode("utf-8")}
     if os.path.exists(os.path.join(HERE, "worldmap.json")):
         files["worldmap.json"] = read("worldmap.json")          # zone outlines only, no game art
     fonts = os.path.join(HERE, "static", "fonts")
@@ -1359,6 +1413,9 @@ def publish_loop():
                 try:
                     write_atomic(os.path.join(PUBLISH_DIR, ctx.public_name("stats.json")),
                                  json.dumps(public_copy(ctx.stats.get()), ensure_ascii=False,
+                                            separators=(",", ":")).encode("utf-8"))
+                    write_atomic(os.path.join(PUBLISH_DIR, ctx.public_name("vivant.json")),
+                                 json.dumps(public_vivant(vivant_payload(ctx)), ensure_ascii=False,
                                             separators=(",", ":")).encode("utf-8"))
                     pvp = ctx.pvp.get()
                     if b'"error"' not in pvp[:20]:
@@ -1661,18 +1718,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif path == "/api/market":
             self._json(ctx.market.get())
         elif path == "/api/vivant":
-            payload = ctx.vivant.get()
-            # The modules give zone ids: AreaTable.dbc names them.
-            places = [z for topic, key in (("world", "zones"), ("monde", "invasions"), ("monde", "rushes"))
-                      if topic not in payload["demo"] for z in payload[topic].get(key) or [] if isinstance(z, dict) and z.get("zone")]
-            if "world" not in payload["demo"] and isinstance(payload["world"].get("everyone"), dict):
-                places += [z for z in payload["world"]["everyone"].get("zones") or [] if isinstance(z, dict) and z.get("zone")]
-            if places:
-                names = _armory_names()[2]
-                for zone in places:
-                    if not zone.get("name"):
-                        zone["name"] = names.get(zone.get("zone"), "")
-            self._json(payload)
+            self._json(vivant_payload(ctx))
         elif path == "/api/gm":
             if not GM_ENABLED:
                 self._json({"error": "The GM tools are turned off in dashboard.json (gmTools)."}, 403)
@@ -1878,7 +1924,7 @@ class LanHandler(Handler):
     def do_GET(self):
         path = urllib.parse.urlsplit(self.path).path
         leaf = path.lstrip("/") or "index.html"
-        realm = re.match(r"^(stats|live|pvp)(?:-([a-z]{3,12}))?\.json$", leaf)
+        realm = re.match(r"^(stats|live|pvp|vivant)(?:-([a-z]{3,12}))?\.json$", leaf)
         ctx = BY_KEY.get(realm.group(2) or "coa") if realm else None
         if realm and (ctx is None or ctx not in public_contexts()):
             self.send_error(404)
@@ -1889,6 +1935,9 @@ class LanHandler(Handler):
                            "application/json; charset=utf-8")
             elif realm and realm.group(1) == "stats":
                 self._send(json.dumps(public_copy(ctx.stats.get()), ensure_ascii=False, separators=(",", ":"))
+                           .encode("utf-8"), "application/json; charset=utf-8")
+            elif realm and realm.group(1) == "vivant":
+                self._send(json.dumps(public_vivant(vivant_payload(ctx)), ensure_ascii=False, separators=(",", ":"))
                            .encode("utf-8"), "application/json; charset=utf-8")
             elif realm and realm.group(1) == "live":
                 self._send(public_live_body(ctx), "application/json; charset=utf-8")
