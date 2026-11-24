@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.2.2 (for CoA Bots 3.2.2)
+## 3.3.0 (for CoA Bots 3.3)
 
 - **Living world, Gear tab**: every hour the dashboard surveys what the bots wear, by band of 10 levels: average item
   level, empty slots, pieces they made themselves or got from another crafter, and the share of enchanted pieces.
