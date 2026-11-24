@@ -378,8 +378,7 @@ def zone_names():
 
 # Rare finds, written by the bot module when worldserver.conf points "playerbots.loot" at an appender.
 LOOT_LOG = SETTINGS.get("lootLog") or os.path.join(os.path.dirname(COA_LOG), "BotLoot.log")
-LOOT_RE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\s+(.+?) \(class (\d+) level (\d+)\) looted "
-                     r"(.+?) \((\d+)\) quality (\d+) ilvl (\d+) x(\d+)$")
+LOOT_RE = vivant.LOOT_RE      # one pattern for both: a line may end with " map M dungeon|raid boss E"
 
 
 def loot_feed(limit=12, hours=48, path=None):
@@ -397,7 +396,7 @@ def loot_feed(limit=12, hours=48, path=None):
         match = LOOT_RE.match(line.strip())
         if not match:
             continue
-        stamp, name, cls, level, item, item_id, quality, ilvl, count = match.groups()
+        stamp, name, cls, level, item, item_id, quality, ilvl, count = match.groups()[:9]
         when = time.mktime(time.strptime(stamp, "%Y-%m-%d %H:%M:%S"))
         if when < since:
             continue
@@ -1081,7 +1080,8 @@ class Context:
         self.pvp = Pvp(self)
         self.market = market.Market(mysql, self)
         # Made-up figures only on a test realm ("vivantDemo": true in dashboard.json); players see what to turn on.
-        self.vivant = vivant.Vivant(self, mysql, SETTINGS.get("squidbotDir"), demo=bool(SETTINGS.get("vivantDemo")))
+        self.vivant = vivant.Vivant(self, mysql, SETTINGS.get("squidbotDir"), demo=bool(SETTINGS.get("vivantDemo")),
+                                    dbc_dir=DBC_DIR)
         self._armory = None
         self.armory_error = None
 

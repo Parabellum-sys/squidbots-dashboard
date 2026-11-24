@@ -9,8 +9,11 @@ import json
 import math
 import os
 import random
+import re
 import threading
 import time
+
+from webapp import dbc
 
 TOPICS = ("world", "economy", "monde")
 MAJOR = 1           # schema version this page understands: squidbot.<topic>/1
@@ -24,9 +27,12 @@ RAMP_AFTER = 300    # ...and the tick is counted from 5 minutes later (the user,
 
 
 class Vivant:
-    def __init__(self, ctx, query=None, squidbot_dir=None, demo=False):
+    def __init__(self, ctx, query=None, squidbot_dir=None, demo=False, dbc_dir=None):
         self.ctx, self.query = ctx, query
         self.items = {}     # item entry -> (name, quality), read once from item_template
+        self.creatures = {}     # creature entry -> name, read once from creature_template (the bosses of the loot card)
+        self.dbc = dbc.Tables(dbc_dir) if dbc_dir else None     # Map.dbc: the dungeons' names
+        self.loot = (None, None)    # ((mtime, size) of BotLoot.log, its dungeon and raid finds)
         # The module sends the auction count of the moment: the dashboard keeps the curve (a point per 15 min, 48 h).
         self.history_file = ctx.file("vivant-history.json")
         try:
@@ -172,7 +178,39 @@ class Vivant:
             out["events"] = events
             out["log"] = tail_text(self.ctx.coa_log, 120)
             out["groups"] = self._groups(out, now)
+            out["loot"] = self._dungeon_loot(now)
             return out
+
+    def _dungeon_loot(self, now):
+        """The bots' last dungeon and raid finds (BotLoot.log), with the dungeon's and the boss's names.
+        {"log": False} when the journal is off; read again only when the file changed."""
+        path = getattr(self.ctx, "loot_log", None)
+        try:
+            stat = os.stat(path) if path else None
+        except OSError:
+            stat = None
+        if stat is None:
+            return _demo_loot(now) if self.demo else {"log": False}
+        key = (stat.st_mtime_ns, stat.st_size)
+        if self.loot[0] != key:
+            rows = dungeon_loot(path) or []
+            self._name_creatures(rows)
+            for row in rows:
+                name = self.dbc.text("Map", row["map"], 5) if self.dbc else ""     # Map.dbc field 5: English name
+                row["mapName"] = name or None
+                row["bossName"] = self.creatures.get(row["boss"]) if row["boss"] else None
+            self.loot = (key, rows)
+        return {"log": True, "rows": self.loot[1]}
+
+    def _name_creatures(self, rows):
+        wanted = sorted({r["boss"] for r in rows if r.get("boss")} - set(self.creatures))
+        if wanted and self.query:
+            try:
+                for entry, name in self.query("SELECT entry, name FROM %s.creature_template WHERE entry IN (%s)"
+                                              % (self.ctx.db["world"], ",".join(map(str, wanted)))):
+                    self.creatures[int(entry)] = name
+            except Exception:  # noqa: BLE001  names are a comfort: the card shows the dungeon alone
+                pass
 
     def _groups(self, out, now):
         """Groups and dungeons, from three writers: CoA SquidBot's world.json "groups" (real instance runs,
@@ -316,6 +354,49 @@ class Vivant:
         if rows is not None and len(rows) < keep:
             rows += tail_jsonl(path + ".1", keep - len(rows)) or []
         return rows
+
+
+# BotLoot.log, written by the bot module when worldserver.conf points "playerbots.loot" at an appender: the bots' finds
+# of AiPlayerbot.LootLogMinQuality (rare) or better. A line ends with " map M dungeon|raid boss E" when the item came
+# from a dungeon or a raid (E: the creature looted, 0 for a chest); older lines have no such end and are still read.
+LOOT_RE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\s+(.+?) \(class (\d+) level (\d+)\) looted "
+                     r"(.+?) \((\d+)\) quality (\d+) ilvl (\d+) x(\d+)(?: map (\d+) (dungeon|raid) boss (\d+))?$")
+
+
+def loot_line(line):
+    """One BotLoot.log line as a dict, or None when it is not one."""
+    match = LOOT_RE.match(line.strip())
+    if not match:
+        return None
+    stamp, name, cls, level, item, item_id, quality, ilvl, count, map_id, kind, boss = match.groups()
+    row = {"ts": round(time.mktime(time.strptime(stamp, "%Y-%m-%d %H:%M:%S"))), "bot": name, "cls": int(cls),
+           "level": int(level), "item": item, "itemId": int(item_id), "quality": int(quality), "ilvl": int(ilvl),
+           "count": int(count)}
+    if map_id is not None:
+        row.update(map=int(map_id), kind=kind, boss=int(boss))
+    return row
+
+
+def dungeon_loot(path, keep=10, span=2 * 1024 * 1024):
+    """The last `keep` dungeon and raid finds of BotLoot.log, newest first, from its last `span` bytes; None without it."""
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            start = max(0, handle.tell() - span)
+            handle.seek(start)
+            lines = handle.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    if start:
+        lines = lines[1:]
+    rows = []
+    for line in reversed(lines):
+        row = loot_line(line)
+        if row and "map" in row:
+            rows.append(row)
+            if len(rows) == keep:
+                break
+    return rows
 
 
 def tail_jsonl(path, keep, span=256 * 1024):
@@ -508,6 +589,18 @@ def _demo_groups(now):
            "endedAtMs": int((now - 2600) * 1000), "durationS": 1400, "result": "clear", "bossesKilled": 6, "bossesTotal": 6, "wipes": 0,
            "comp": [{"name": n} for n in NAMES[:5]], "players": ["Squid"]}]
     return {"real": real, "sim": sim, "bg": bg, "dc": dc, "worldOn": True, "mondeOn": True}
+
+
+def _demo_loot(now):
+    finds = [("Grimhold", 8, 60, "Band of Accuria", 17063, 4, 78, 409, "raid", "Ragnaros"),
+             ("Ilyssa", 5, 58, "Robe of the Archmage", 14152, 4, 63, 329, "dungeon", "Ras Frostwhisper"),
+             ("Torgan", 1, 45, "Sul'thraze the Lasher", 9372, 4, 48, 209, "dungeon", "Antu'sul"),
+             ("Mirela", 11, 60, "Neltharion's Tear", 19379, 4, 83, 469, "raid", "Nefarian")]
+    names = {409: "Molten Core", 329: "Scholomance", 209: "Zul'Farrak", 469: "Blackwing Lair"}
+    return {"log": True, "demo": True, "rows": [
+        {"ts": int(now - 900 * (i + 1)), "bot": bot, "cls": cls, "level": level, "item": item, "itemId": entry, "quality": quality,
+         "ilvl": ilvl, "count": 1, "map": map_id, "kind": kind, "boss": 1, "mapName": names[map_id], "bossName": boss}
+        for i, (bot, cls, level, item, entry, quality, ilvl, map_id, kind, boss) in enumerate(finds)]}
 
 
 def _demo_monde(now):

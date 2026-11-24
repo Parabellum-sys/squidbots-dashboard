@@ -216,6 +216,52 @@ class EconomyFileTest(unittest.TestCase):
         self.assertEqual(self.read({"features": on})["features"], on)
 
 
+class DungeonLootTest(unittest.TestCase):
+    """BotLoot.log: the last dungeon and raid finds; older lines (no " map ...") are still read, and left out of the card."""
+    LINES = [
+        "2026-11-24 10:00:00 Grimhold (class 8 level 60) looted Band of Accuria (17063) quality 4 ilvl 78 x1 map 409 raid boss 11502",
+        "2026-11-24 10:01:00 Ilyssa (class 5 level 58) looted Runecloth (14047) quality 3 ilvl 50 x2",
+        "2026-11-24 10:02:00 Torgan (class 1 level 45) looted Sul'thraze the Lasher (9372) quality 4 ilvl 48 x1 map 209 dungeon boss 8127",
+        "2026-11-24 10:03:00 Mirela (class 11 level 60) looted Lockbox (16882) quality 3 ilvl 55 x1 map 229 dungeon boss 0",
+        "a line that is not one",
+    ]
+
+    def journal(self, lines):
+        path = os.path.join(tempfile.mkdtemp(), "BotLoot.log")
+        with open(path, "w", encoding="utf-8") as out:
+            out.write("\n".join(lines) + "\n")
+        return path
+
+    def test_newest_first_dungeon_lines_only(self):
+        from webapp import vivant
+        rows = vivant.dungeon_loot(self.journal(self.LINES))
+        self.assertEqual([r["bot"] for r in rows], ["Mirela", "Torgan", "Grimhold"])
+        self.assertEqual((rows[1]["map"], rows[1]["kind"], rows[1]["boss"], rows[1]["ilvl"]), (209, "dungeon", 8127, 48))
+        self.assertEqual(rows[0]["boss"], 0)
+        self.assertEqual(len(vivant.dungeon_loot(self.journal(self.LINES * 5), keep=10)), 10)
+
+    def test_old_format_and_no_journal(self):
+        from webapp import vivant
+        self.assertEqual(vivant.dungeon_loot(self.journal([self.LINES[1]])), [])
+        self.assertNotIn("map", vivant.loot_line(self.LINES[1]))
+        self.assertIsNone(vivant.dungeon_loot(os.path.join(tempfile.mkdtemp(), "none.log")))
+
+    def test_card_payload(self):
+        from webapp import vivant
+        here = tempfile.mkdtemp()
+        realm = realms.Realm("coa", 1, "CoA", {"auth": "a", "characters": "c", "world": "w"}, here, here, [], here, "rndbot",
+                             here=here)
+        ctx = type("Ctx", (), {"realm": realm, "file": realm.file, "coa_log": os.path.join(here, "CoaBots.log"),
+                               "loot_log": os.path.join(here, "BotLoot.log"), "db": realm.db})()
+        names = lambda sql: [(8127, "Antu'sul")] if "creature_template" in sql else []  # noqa: E731
+        watch = vivant.Vivant(ctx, query=names, squidbot_dir=here)
+        self.assertEqual(watch._dungeon_loot(0), {"log": False})
+        with open(ctx.loot_log, "w", encoding="utf-8") as out:
+            out.write("\n".join(self.LINES) + "\n")
+        rows = watch._dungeon_loot(0)["rows"]
+        self.assertEqual((rows[1]["bossName"], rows[0]["bossName"], rows[1]["mapName"]), ("Antu'sul", None, None))
+
+
 class PublicCopyTest(unittest.TestCase):
     def test_public_script_names_no_private_url(self):
         """The public copy is refused when a private URL is left outside the private markers (comments included)."""
