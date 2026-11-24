@@ -19,7 +19,7 @@ const VIVANT_WORDS = {
     king: n => "leader at " + n + " % health", stepOf: (a, b) => "step " + a + "/" + b, assaultAt: "assault",
     realNow: "Real groups in instances", simNow: "Simulated dungeons", bgNow: "Battlegrounds and arenas", bgSimOff: "Simulated battlegrounds: off.", bgSimTitle: "Simulated",
     noRealBg: "Nobody in a battleground or an arena right now.", lastReal: "Last real runs", lastSim: "Last simulated runs",
-    lootTitle: "Latest dungeon & raid loot", lootLevel: (c, l) => c + " · level " + l,
+    lootTitle: "The last 40 dungeon & raid finds", lootLevel: (c, l) => c + " · level " + l,
     lootOff: "The loot journal is off: Logger.playerbots.loot is not set in worldserver.conf (Chat & Loot page, Turn the journals on).",
     lootNone: "No dungeon or raid loot in the journal yet. Only rare items and better are noted, and only by a bot module that writes where an item dropped.",
     lootDemo: "Made-up loot: the journal is not there.",
@@ -83,7 +83,7 @@ const VIVANT_WORDS = {
     king: n => "chef à " + n + " % de vie", stepOf: (a, b) => "étape " + a + "/" + b, assaultAt: "assaut",
     realNow: "Groupes réels en instance", simNow: "Donjons simulés", bgNow: "Champs de bataille et arènes", bgSimOff: "BG simulés : coupés.", bgSimTitle: "Simulés",
     noRealBg: "Personne en champ de bataille ou en arène en ce moment.", lastReal: "Derniers runs réels", lastSim: "Derniers runs simulés",
-    lootTitle: "Derniers butins de donjon et de raid", lootLevel: (c, l) => c + " · niveau " + l,
+    lootTitle: "Les 40 derniers butins de donjon et de raid", lootLevel: (c, l) => c + " · niveau " + l,
     lootOff: "Le journal du butin est coupé : Logger.playerbots.loot n’est pas réglé dans worldserver.conf (page Chat et butin, Activer les journaux).",
     lootNone: "Aucun butin de donjon ou de raid dans le journal pour l’instant. Seuls les objets rares et mieux sont notés, et seulement par un module de bots qui écrit où l’objet est tombé.",
     lootDemo: "Butin factice : le journal est absent.",
@@ -482,7 +482,7 @@ function dungeonLootCard(w, loot) {
     '<div class="meta">ilvl ' + r.ilvl + "</div></td><td>" + esc(r.bot) + '<div class="meta">' + esc(w.lootLevel(classes[r.cls] || "#" + r.cls, r.level)) +
     "</div></td><td>" + esc(r.mapName || "#" + r.map) + (r.kind === "raid" ? ' <span class="meta">raid</span>' : "") +
     (r.bossName ? '<div class="meta">' + esc(r.bossName) + "</div>" : "") + '</td><td class="r meta">' + esc(ago(r.ts)) + "</td></tr>").join("");
-  const body = !loot.log ? '<p class="empty">' + esc(w.lootOff) + "</p>" : rows ? '<div class="scroll"><table><tbody>' + rows + "</tbody></table></div>" :
+  const body = !loot.log ? '<p class="empty">' + esc(w.lootOff) + "</p>" : rows ? '<div class="scroll loot-list"><table><tbody>' + rows + "</tbody></table></div>" :
     '<p class="empty">' + esc(w.lootNone) + "</p>";
   return '<section class="card"><h2>' + esc(w.lootTitle) + "</h2>" + (loot.demo ? '<p class="meta">' + esc(w.lootDemo) + "</p>" : "") + body + "</section>";
 }

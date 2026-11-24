@@ -908,3 +908,6 @@ dialog.armory-popup { width: min(1100px, calc(100vw - 32px)); max-width: none; m
 .lvbars i { flex: 1; min-width: 2px; background: var(--gold); border-radius: 2px 2px 0 0; opacity: .85; }
 .lvbars i:hover { opacity: 1; background: var(--gold-bright); }
 .lvaxis { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); }
+/* Living world: the last 40 dungeon and raid finds scroll inside their card */
+.loot-list { max-height: 420px; overflow-y: auto; }
+.loot-list td { padding-top: 3px; padding-bottom: 3px; }

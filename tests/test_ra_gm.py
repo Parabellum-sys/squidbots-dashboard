@@ -238,7 +238,7 @@ class DungeonLootTest(unittest.TestCase):
         self.assertEqual([r["bot"] for r in rows], ["Mirela", "Torgan", "Grimhold"])
         self.assertEqual((rows[1]["map"], rows[1]["kind"], rows[1]["boss"], rows[1]["ilvl"]), (209, "dungeon", 8127, 48))
         self.assertEqual(rows[0]["boss"], 0)
-        self.assertEqual(len(vivant.dungeon_loot(self.journal(self.LINES * 5), keep=10)), 10)
+        self.assertEqual(len(vivant.dungeon_loot(self.journal(self.LINES * 20))), 40)      # the 40 newest
 
     def test_old_format_and_no_journal(self):
         from webapp import vivant

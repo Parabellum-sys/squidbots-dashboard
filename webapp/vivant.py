@@ -377,7 +377,7 @@ def loot_line(line):
     return row
 
 
-def dungeon_loot(path, keep=10, span=2 * 1024 * 1024):
+def dungeon_loot(path, keep=40, span=2 * 1024 * 1024):
     """The last `keep` dungeon and raid finds of BotLoot.log, newest first, from its last `span` bytes; None without it."""
     try:
         with open(path, "rb") as handle:
