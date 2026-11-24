@@ -183,7 +183,7 @@ class Vivant:
             out["loot"] = self._dungeon_loot(now)
             out["gear"] = self.gear.get(now)
             if now - self.hourly[0] >= 300:
-                self.hourly = (now, hourly_lines(self.ctx.coa_log))
+                self.hourly = (now, dict(hourly_lines(self.ctx.coa_log) or {}, storeStatistics=self._store_statistics()))
             out["hourly"] = self.hourly[1] or {}
             return out
 
@@ -209,6 +209,18 @@ class Vivant:
                 row["bossName"] = self.creatures.get(row["boss"]) if row["boss"] else None
             self.loot = (key, rows)
         return {"log": True, "rows": self.loot[1]}
+
+    def _store_statistics(self):
+        """Battleground.StoreStatistics.Enable in the worldserver.conf this realm's last start used (one folder above
+        its module configs), else in the dashboard's own config folder; None when neither says."""
+        from webapp import realms
+        for folder in (getattr(self.ctx, "config_dir", None), getattr(getattr(self.ctx, "realm", None), "config_dir", None)):
+            if folder:
+                value = realms.conf_value(os.path.join(os.path.dirname(os.path.normpath(folder)), "worldserver.conf"),
+                                          "Battleground.StoreStatistics.Enable")
+                if value is not None:
+                    return value
+        return None
 
     def _name_creatures(self, rows):
         wanted = sorted({r["boss"] for r in rows if r.get("boss")} - set(self.creatures))

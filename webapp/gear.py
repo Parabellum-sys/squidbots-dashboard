@@ -94,8 +94,9 @@ class Gear:
             played = self._timed("battlegrounds today", (
                 "SELECT COUNT(*) FROM {characters}.pvpstats_battlegrounds WHERE date >= CURDATE()").format(**db))
             out["bgToday"] = int(played[0][0]) if played else 0
-        except Exception:  # noqa: BLE001
+        except Exception as error:  # noqa: BLE001
             out["bgToday"] = None
+            self.say("Gear survey (%s): battlegrounds today failed: %s" % (self.ctx.realm.key, error), flush=True)
         return out
 
     def _keep(self, survey):

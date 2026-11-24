@@ -315,6 +315,20 @@ class GearTest(unittest.TestCase):
         self.assertTrue(os.path.exists(realm.file("vivant-gear.json")))
 
 
+class StoreStatisticsTest(unittest.TestCase):
+    def test_read_in_the_realms_worldserver_conf(self):
+        from webapp import vivant
+        here = tempfile.mkdtemp()
+        modules = os.path.join(here, "Royaumes", "living", "configs", "modules")
+        os.makedirs(modules)
+        with open(os.path.join(here, "Royaumes", "living", "configs", "worldserver.conf"), "w") as out:
+            out.write("Battleground.StoreStatistics.Enable = 0\nBattleground.StoreStatistics.Enable = 1\n")
+        realm = realms.Realm("coa", 1, "CoA", {"auth": "a", "characters": "c", "world": "w"}, here, here, [], here, "rndbot",
+                             here=here)
+        ctx = type("Ctx", (), {"realm": realm, "file": realm.file, "config_dir": modules})()
+        self.assertEqual(vivant.Vivant(ctx)._store_statistics(), "1")
+
+
 class HourlyLinesTest(unittest.TestCase):
     def test_enchanters_and_capitals(self):
         from webapp import vivant

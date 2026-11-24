@@ -15,7 +15,7 @@ const VIVANT_WORDS = {
     enchReasons: { noRecipe: "no recipe", noRod: "no rod", noReagent: "no reagent", noGold: "no gold", noGain: "no gain" },
     progress: "Progression", maxLevel: "Highest level", maxSince: t => "since " + t, medianLevel: "Median level, random bots", dungeonsToday: "Dungeon runs today",
     bgPlayed: "Battlegrounds today", enchantsHour: "Enchantments, last hour", botsGold: "Bots' gold", auctionsNow: "Auctions",
-    hourlyAt: t => "line of " + t, bgStore: "needs Battleground.StoreStatistics.Enable = 1",
+    hourlyAt: t => "line of " + t, bgStore: "needs Battleground.StoreStatistics.Enable = 1", bgUnread: "the battlegrounds table could not be read (dashboard output)",
     gearTitle: "How the random bots are geared, by level band", gearBots: "Bots surveyed", gearIlvl: "Average item level worn", gearEmpty: "Empty slots",
     gearSelf: "Made by the bot itself", gearOther: "Made by another", gearAt: t => "surveyed " + t + " ago, once an hour",
     gearHead: ["Levels", "Bots", "Avg level", "Avg item level", "Empty slots", "Quality of the items worn", "Self-made", "By another"],
@@ -97,7 +97,7 @@ const VIVANT_WORDS = {
     enchReasons: { noRecipe: "pas de recette", noRod: "pas de bâtonnet", noReagent: "pas de composant", noGold: "pas d’or", noGain: "pas de gain" },
     progress: "Progression", maxLevel: "Niveau le plus haut", maxSince: t => "depuis " + t, medianLevel: "Niveau médian, bots aléatoires", dungeonsToday: "Donjons du jour",
     bgPlayed: "Champs de bataille du jour", enchantsHour: "Enchantements, dernière heure", botsGold: "Or des bots", auctionsNow: "Enchères",
-    hourlyAt: t => "ligne de " + t, bgStore: "il faut Battleground.StoreStatistics.Enable = 1",
+    hourlyAt: t => "ligne de " + t, bgStore: "il faut Battleground.StoreStatistics.Enable = 1", bgUnread: "table des champs de bataille illisible (sortie du dashboard)",
     gearTitle: "L’équipement des bots aléatoires, par tranche de niveaux", gearBots: "Bots relevés", gearIlvl: "Niveau d’objet moyen porté", gearEmpty: "Emplacements vides",
     gearSelf: "Fabriqué par le bot lui-même", gearOther: "Fabriqué par un autre", gearAt: t => "relevé il y a " + t + ", une fois par heure",
     gearHead: ["Niveaux", "Bots", "Niveau moyen", "Niveau d’objet moyen", "Emplacements vides", "Qualité des objets portés", "Fait soi-même", "Par un autre"],
@@ -465,7 +465,10 @@ function progressStrip(w) {
     [w.maxLevel, g.maxLevel ?? "–", g.maxSince ? w.maxSince(hhmm(g.maxSince)) : ""],
     [w.medianLevel, median, ""],
     [w.dungeonsToday, runs, sim && real ? w.realSim(num(real.runs || 0), num(sim.runs || 0)) : ""],
-    [w.bgPlayed, g.bgToday === null || g.bgToday === undefined ? "–" : num(g.bgToday), g.bgToday === null ? w.bgStore : ""],
+    // Before the first survey there is no figure yet, and no reason to blame the setting; after it, the setting
+    // read in the realm's worldserver.conf says whether the games are kept at all.
+    [w.bgPlayed, g.bgToday === null || g.bgToday === undefined ? "–" : num(g.bgToday),
+      !g.at || (g.bgToday !== null && g.bgToday !== undefined) ? "" : (VIVANT.hourly || {}).storeStatistics === "1" ? w.bgUnread : w.bgStore],
     [w.enchantsHour, ench ? num(ench.enchanted) : "–", ench ? w.hourlyAt(hhmm(ench.at)) : ""],
     [w.botsGold, money(eco.gold_bots), ""],
     [w.auctionsNow, eco.auctions === null || eco.auctions === undefined ? "–" : num(eco.auctions), ""]]) + "</section>";
