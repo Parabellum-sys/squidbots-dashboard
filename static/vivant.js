@@ -66,6 +66,8 @@ const VIVANT_WORDS = {
     mostWorn: "Most worn",
     act: { quest: "Questing", grind: "Grinding", camp: "Camping", city: "In town", travel: "Travelling", flight: "Flying", wander_random: "Wandering", wander_npc: "Visiting NPCs",
       rest: "Resting", fish: "Fishing", gather: "Gathering", pvp: "PvP", dungeon: "Dungeon (simulated)", idle: "Idle" },
+    actFamily: { quest: "Questing", fight: "Fighting (grind, camp, PvP, dungeon)", town: "In town", move: "On the move (travel, flight, wandering, NPCs)",
+      craft: "Gathering and fishing", rest: "Resting or idle" }, actDetail: "The 14 activities",
     capitals: "Capitals", alliance: "Alliance", horde: "Horde", noCapital: "No bot in a capital right now.",
     invasionsNow: "Invasions", rushesNow: "Rushes", guilds: "Guilds", guildOrders: "Guild orders", stuck24: "Stuck, 24 h", unstuck24: "Freed, 24 h",
     happening: "Happening now", nothingNow: "No invasion or rush right now.", ends: "ends", members: "Members", onlineCol: "All online", bank: "Bank", openOrders: "Open orders",
@@ -156,6 +158,8 @@ const VIVANT_WORDS = {
     mostWorn: "Les plus portés",
     act: { quest: "En quête", grind: "Farm", camp: "Campent", city: "En ville", travel: "En voyage", flight: "En vol", wander_random: "Se promènent", wander_npc: "Chez les PNJ",
       rest: "Se reposent", fish: "Pêche", gather: "Récolte", pvp: "JcJ", dungeon: "Donjon (simulé)", idle: "Inactifs" },
+    actFamily: { quest: "En quête", fight: "Au combat (farm, camp, JcJ, donjon)", town: "En ville", move: "En route (voyage, vol, promenade, PNJ)",
+      craft: "Récolte et pêche", rest: "Au repos ou inactifs" }, actDetail: "Les 14 activités",
     capitals: "Capitales", alliance: "Alliance", horde: "Horde", noCapital: "Aucun bot en capitale pour l’instant.",
     invasionsNow: "Invasions", rushesNow: "Ruées", guilds: "Guildes", guildOrders: "Commandes de guilde", stuck24: "Coincés, 24 h", unstuck24: "Décoincés, 24 h",
     happening: "En ce moment", nothingNow: "Aucune invasion ni ruée en ce moment.", ends: "fin", members: "Membres", onlineCol: "Tous en ligne", bank: "Banque", openOrders: "Commandes ouvertes",
@@ -192,6 +196,9 @@ const SOUL_COLORS = { lazy: "var(--text-muted)", quester: "var(--gold)", wandere
 const ACT_COLORS = { quest: "var(--gold)", grind: "#c96b3a", camp: "#a0522d", city: "var(--accent)", travel: "#7d9cc4", flight: "#9fb8d8",
   wander_random: "#6b8f71", wander_npc: "#8fbf8f", rest: "#8a8070", fish: "#3fa7d6", gather: "#5aa05a", pvp: "var(--horde)", dungeon: "#b36df2", idle: "var(--text-muted)" };
 let VIVANT_LOGQ = "";
+const ACT_FAMILY = { quest: "quest", grind: "fight", camp: "fight", pvp: "fight", dungeon: "fight", city: "town", travel: "move", flight: "move",
+  wander_random: "move", wander_npc: "move", fish: "craft", gather: "craft", rest: "rest", idle: "rest" };
+const FAMILY_COLORS = { quest: "var(--gold)", fight: "#c96b3a", town: "var(--accent)", move: "#7d9cc4", craft: "#5aa05a", rest: "var(--text-muted)" };
 
 async function loadVivant() {
   VIVANT = await getJson(VIVANT_API || realmFile("vivant.json")).catch(error => ({ error: String(error) }));
@@ -263,7 +270,8 @@ function vivantPopulation(body, w) {
     h.stuck ? [w.stuck, num(h.stuck.length), ""] : [stuckLabel(w, (stuckDay() || {}).since), (stuckDay() || {}).count || "–", stuckDay() ? (stuckDay().journal ? w.fromEvents : "") : w.soon],
     [w.inBg, num(bgCount), acts.pvp == null || ev ? "" : w.pvpAll(num(acts.pvp))]])) + everyoneCard + levelingCard(w, d.leveling) +
     '<div class="grid two"><section class="card"><h2>' + esc(w.zones) + '</h2><div id="vvZones"></div></section>' +
-    '<section class="card"><h2>' + esc(w.activities) + '</h2><div class="splits" id="vvActs"></div>' +
+    '<section class="card"><h2>' + esc(w.activities) + '</h2><div class="splits" id="vvActFamilies"></div>' +
+    fold("acts", w.actDetail, '<div class="splits" id="vvActs"></div>') +
     '<h2 class="later">' + esc(w.capitals) + '</h2><div class="splits" id="vvCaps"></div>' +
     fold("souls", w.settingsLike, '<h2 class="later">' + esc(w.souls) + '</h2><div class="splits" id="vvSouls"></div>' +
       '<h2 class="later">' + esc(w.surnames) + '</h2><div id="vvSurname"></div>') + "</section></div>";
@@ -281,6 +289,11 @@ function vivantPopulation(body, w) {
   if (!caps.length) capHost.innerHTML = '<p class="empty">' + esc(w.noCapital) + "</p>";
   else splitBar(capHost, caps.map((z, i) => ({ label: z.name || "#" + z.zone, count: z.bots,
     color: ["var(--gold)", "var(--horde)", "#7d9cc4", "#c96b3a", "var(--accent)", "#b36df2"][i % 6] })));
+  // 14 activities read better as 6 families; the 14 stay one click away (the user's cleanup, 24/11: folded, nothing removed).
+  const families = {};
+  for (const k of Object.keys(acts)) { const f = ACT_FAMILY[k] || "rest"; families[f] = (families[f] || 0) + (acts[k] || 0); }
+  splitBar(document.getElementById("vvActFamilies"), Object.keys(families).filter(f => families[f]).sort((a, b) => families[b] - families[a])
+    .map(f => ({ label: w.actFamily[f], count: families[f], color: FAMILY_COLORS[f] })));
   splitBar(document.getElementById("vvActs"), Object.keys(acts).filter(k => acts[k]).sort((a, b) => acts[b] - acts[a]).map(k => ({ label: w.act[k] || k, count: acts[k], color: ACT_COLORS[k] || "var(--gold)" })));
   const souls = d.souls, soulHost = document.getElementById("vvSouls");
   if (!souls) soulHost.innerHTML = '<p class="empty">' + esc((VIVANT.demo || []).includes("world") ? w.soonL1 : w.soulsOff) + "</p>";
