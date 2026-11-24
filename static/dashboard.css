@@ -930,3 +930,6 @@ details.fold[open] > summary { margin-bottom: 8px; }
 .gear-icon .ench-mark { position: absolute; right: 1px; top: -1px; line-height: 1; font-size: 13px; color: #b48cff; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: auto; }
 .gear-slot.enchanted .gear-icon { box-shadow: 0 0 0 1px #b48cff88, 0 0 6px #b48cff66; }
 .sheet-ench { color: #b48cff; }
+/* Bots page: sortable column heads */
+#roster th.sortable { cursor: pointer; user-select: none; }
+#roster th.sortable:hover, #roster th.sorted { color: var(--gold-bright); }

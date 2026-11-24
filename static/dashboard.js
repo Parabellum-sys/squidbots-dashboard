@@ -1872,6 +1872,8 @@ function renderFocus() {
 }
 
 let ROSTER_SORT = "level";
+let ROSTER_DIR = 0;        // 0: the sort's natural order (levels high first, names A-Z); 1: reversed. A second click reverses.
+const ROSTER_FIRST_HIGH = { level: true, ilvl: true };
 function rosterRows() {
   const wanted = document.getElementById("rosterFilter").value.trim().toLowerCase();
   const rows = ((LAST && LAST.bots) || []).filter(b => b.o).map(b => {
@@ -1879,10 +1881,17 @@ function rosterRows() {
     return { bot: b, live: live, level: live ? live.l : b.l, zone: zoneNameOf(b), task: live ? (live.task || "Idle") : "" };
   }).filter(r => !wanted || (r.bot.n + " " + r.zone + " " + r.bot.c).toLowerCase().includes(wanted));
   const byName = (a, b) => a.bot.n.localeCompare(b.bot.n);
-  if (ROSTER_SORT === "name") rows.sort(byName);
-  else if (ROSTER_SORT === "zone") rows.sort((a, b) => a.zone.localeCompare(b.zone) || byName(a, b));
-  else if (ROSTER_SORT === "ilvl") rows.sort((a, b) => (b.bot.i ?? -1) - (a.bot.i ?? -1) || byName(a, b));
-  else rows.sort((a, b) => b.level - a.level || byName(a, b));
+  const flip = ROSTER_DIR ? -1 : 1;
+  // Numbers as numbers; a bot without a figure (no equipment survey yet) stays at the bottom both ways.
+  const byNumber = get => (a, b) => {
+    const x = Number(get(a)), y = Number(get(b)), hasX = get(a) != null && !Number.isNaN(x), hasY = get(b) != null && !Number.isNaN(y);
+    if (hasX !== hasY) return hasX ? -1 : 1;
+    return (hasX ? flip * (y - x) : 0) || byName(a, b);
+  };
+  if (ROSTER_SORT === "name") rows.sort((a, b) => flip * byName(a, b));
+  else if (ROSTER_SORT === "zone") rows.sort((a, b) => flip * (a.zone.localeCompare(b.zone) || byName(a, b)));
+  else if (ROSTER_SORT === "ilvl") rows.sort(byNumber(r => r.bot.i));
+  else rows.sort(byNumber(r => r.level));
   return rows;
 }
 
@@ -1900,8 +1909,12 @@ function renderRoster() {
   const shown = rows.slice(0, 300);
   // The Armory button: the private dashboard only (the armory asks the game database, see static/armory.js).
   const armory = typeof openArmoryPopup === "function";
-  host.innerHTML = "<table><thead><tr><th>" + esc(W.sortName) + "</th><th>" + esc(W.colClass) + '</th><th class="r">'
-    + esc(W.sortLevel) + '</th><th class="r" title="' + esc(W.ilvlHelp) + '">' + esc(W.sortIlvl) + "</th><th>" + esc(W.sortZone) + "</th><th>Doing</th><th>Health</th>" + (armory ? "<th></th>" : "") + "</tr></thead><tbody>"
+  const head = (key, label, cls, title) => '<th class="sortable' + (cls ? " " + cls : "") + (ROSTER_SORT === key ? " sorted" : "") + '" data-roster-sort="' + key + '"'
+    + (title ? ' title="' + esc(title) + '"' : "") + ' aria-sort="' + (ROSTER_SORT !== key ? "none"
+      : (ROSTER_FIRST_HIGH[key] ? !ROSTER_DIR : ROSTER_DIR) ? "descending" : "ascending") + '">' + esc(label)
+    + (ROSTER_SORT === key ? ((ROSTER_FIRST_HIGH[key] ? !ROSTER_DIR : ROSTER_DIR) ? " ▼" : " ▲") : "") + "</th>";
+  host.innerHTML = "<table><thead><tr>" + head("name", W.sortName) + "<th>" + esc(W.colClass) + "</th>"
+    + head("level", W.sortLevel, "r") + head("ilvl", W.sortIlvl, "r", W.ilvlHelp) + head("zone", W.sortZone) + "<th>Doing</th><th>Health</th>" + (armory ? "<th></th>" : "") + "</tr></thead><tbody>"
     + shown.map(r => '<tr data-bot="' + esc(r.bot.n) + '"' + (r.bot.n === FOCUS ? ' class="focused"' : "") + ">"
       + "<td>" + factionDot(r.bot.f) + "<b>" + esc(r.bot.n) + "</b></td>"
       + '<td class="meta">' + esc(r.bot.c) + (r.bot.s ? " · " + esc(r.bot.s) : "") + "</td>"
@@ -1916,7 +1929,19 @@ function renderRoster() {
     + (rows.length > shown.length ? '<p class="empty">' + (rows.length - shown.length) + " more: narrow the filter.</p>" : "");
 }
 
+// Sort from the tabs above the roster or from its column heads; the same one again reverses the order.
+function setRosterSort(key) {
+  ROSTER_DIR = key === ROSTER_SORT ? 1 - ROSTER_DIR : 0;
+  ROSTER_SORT = key;
+  for (const other of document.querySelectorAll("#rosterSort button")) {
+    other.setAttribute("aria-selected", String(other.dataset.key === key));
+  }
+  renderRoster();
+}
+
 document.getElementById("roster").addEventListener("click", event => {
+  const sortHead = event.target.closest("th[data-roster-sort]");
+  if (sortHead) { setRosterSort(sortHead.dataset.rosterSort); return; }
   const sheet = event.target.closest("button[data-armory]");
   if (sheet && typeof openArmoryPopup === "function") { openArmoryPopup(sheet.dataset.armory); return; }
   const row = event.target.closest("tr[data-bot]");
@@ -1927,11 +1952,7 @@ document.getElementById("rosterFilter").addEventListener("input", renderRoster);
 document.getElementById("rosterSort").addEventListener("click", event => {
   const button = event.target.closest("button[data-key]");
   if (!button) return;
-  ROSTER_SORT = button.dataset.key;
-  for (const other of document.querySelectorAll("#rosterSort button")) {
-    other.setAttribute("aria-selected", String(other === button));
-  }
-  renderRoster();
+  setRosterSort(button.dataset.key);
 });
 
 /* private:start */
