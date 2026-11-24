@@ -4,7 +4,7 @@
 
 const VIVANT_WORDS = {
   en: {
-    tabs: { population: "Population", monde: "World life", economy: "Economy", equipment: "Equipment", groups: "Groups & dungeons", health: "Health & journal" },
+    tabs: { population: "Population", monde: "World life", economy: "Economy", equipment: "Equipment", groups: "Groups & dungeons", loot: "General loot", health: "Health & journal" },
     journal: "Journal", details: "Details", settingsLike: "Souls and surnames (settings of the realm)",
     lootAll: "All", lootWhere: { dungeon: "Dungeons", raid: "Raids", world: "World" }, lootMin: { 3: "Rare and better", 2: "Uncommon and better" },
     lootWorld: "world", spreadOnStats: "The spread by level is on the Stats page.",
@@ -39,7 +39,7 @@ const VIVANT_WORDS = {
     realNow: "Real groups in instances", simNow: "Simulated dungeons", bgNow: "Battlegrounds and arenas", bgSimOff: "Simulated battlegrounds: off.", bgSimTitle: "Simulated",
     noRealBg: "Nobody in a battleground or an arena right now.", lastReal: "Last real runs", lastSim: "Last simulated runs",
     lootTitle: "Loot: the bots' latest finds", lootLevel: (c, l) => c + " · level " + l,
-    lootOff: "The loot journal is off: Logger.playerbots.loot is not set in worldserver.conf (Chat & Loot page, Turn the journals on).",
+    lootOff: "The loot journal is off: Logger.playerbots.loot is not set in worldserver.conf (Chat page, Turn the journals on).",
     lootNone: "Nothing for this filter in the journal yet. Dungeons and raids are told apart only by a bot module that writes where an item dropped.",
     lootDemo: "Made-up loot: the journal is not there.",
     dcRuns: "Dungeon Clear runs (detail)", parts: n => n + " dc on in a row", leader: "led by", noRealRun: "No real run since the server start.", noSim: "No simulated dungeon right now.", noBg: "No simulated battleground right now.",
@@ -87,7 +87,7 @@ const VIVANT_WORDS = {
     actionsSoon: "Commands to the bots (stop, resume, summon, unstuck) arrive with the module, through the world console.",
   },
   fr: {
-    tabs: { population: "Population", monde: "Vie du monde", economy: "Économie", equipment: "Équipement", groups: "Groupes et donjons", health: "Santé et journal" },
+    tabs: { population: "Population", monde: "Vie du monde", economy: "Économie", equipment: "Équipement", groups: "Groupes et donjons", loot: "Butin général", health: "Santé et journal" },
     journal: "Journal", details: "Détails", settingsLike: "Âmes et noms de famille (réglages du royaume)",
     lootAll: "Tout", lootWhere: { dungeon: "Donjons", raid: "Raids", world: "Monde" }, lootMin: { 3: "Rare et mieux", 2: "Inhabituel et mieux" },
     lootWorld: "monde", spreadOnStats: "La répartition par niveau est sur la page Stats.",
@@ -122,7 +122,7 @@ const VIVANT_WORDS = {
     realNow: "Groupes réels en instance", simNow: "Donjons simulés", bgNow: "Champs de bataille et arènes", bgSimOff: "BG simulés : coupés.", bgSimTitle: "Simulés",
     noRealBg: "Personne en champ de bataille ou en arène en ce moment.", lastReal: "Derniers runs réels", lastSim: "Derniers runs simulés",
     lootTitle: "Butin : les dernières trouvailles des bots", lootLevel: (c, l) => c + " · niveau " + l,
-    lootOff: "Le journal du butin est coupé : Logger.playerbots.loot n’est pas réglé dans worldserver.conf (page Chat et butin, Activer les journaux).",
+    lootOff: "Le journal du butin est coupé : Logger.playerbots.loot n’est pas réglé dans worldserver.conf (page Chat, Activer les journaux).",
     lootNone: "Rien pour ce filtre dans le journal pour l’instant. Donjons et raids ne se distinguent qu’avec un module de bots qui écrit où l’objet est tombé.",
     lootDemo: "Butin factice : le journal est absent.",
     dcRuns: "Runs Dungeon Clear (détail)", parts: n => n + " dc on à la suite", leader: "mené par", noRealRun: "Aucun run réel depuis le démarrage du serveur.", noSim: "Aucun donjon simulé en ce moment.", noBg: "Aucun champ de bataille simulé en ce moment.",
@@ -209,7 +209,7 @@ function renderVivant() {
     const say = topic === "groups" ? w.noDataYet : w.missing(w.files[topic], OPTION_KEYS[topic]);
     vbody.innerHTML = '<section class="card"><p class="empty">' + esc(say) + "</p></section>" + (VIVANT_TAB === "health" ? liveLogCard(w) : "");
     if (VIVANT_TAB === "health") showLiveLog(w);
-  } else ({ population: vivantPopulation, monde: vivantMonde, economy: vivantEconomy, equipment: vivantEquipment, groups: vivantGroups, health: vivantHealth })[VIVANT_TAB](vbody, w);
+  } else ({ population: vivantPopulation, monde: vivantMonde, economy: vivantEconomy, equipment: vivantEquipment, groups: vivantGroups, loot: vivantLoot, health: vivantHealth })[VIVANT_TAB](vbody, w);
   if (VIVANT_TAB === "health") {           // the world's journal, under the health of the world (6 tabs became 5)
     vbody.insertAdjacentHTML("beforeend", capitalsCard(w) + '<div id="vvEvents"></div>');
     vivantEvents(document.getElementById("vvEvents"), w);
@@ -596,7 +596,7 @@ function vivantGroups(body, w) {
       (!bg ? '<p class="meta">' + esc(w.bgSimOff) + "</p>" : '<h2 class="later">' + esc(w.bgSimTitle) + "</h2>" + (bgRunning || note(w.noBg)) +
         '<p class="meta">' + esc(w.bgToday(num(bt.matches || 0), num(bt.allianceWins || 0), num(bt.hordeWins || 0), num(bt.honor || 0))) + "</p>" +
         (bgLast ? table("", bgLast) : "")) + "</section>" +
-    lootCard(w, VIVANT.loot) + (dc.length ? fold("dc", w.dcRuns, lastRunsCard(w, dc).replace(esc(w.lastRuns), esc(w.dcRuns)), true) : "");
+    (dc.length ? fold("dc", w.dcRuns, lastRunsCard(w, dc).replace(esc(w.lastRuns), esc(w.dcRuns)), true) : "");
 }
 
 // Folded cards: a <details> whose open state lives across the page's refreshes (every 15 s).
@@ -629,12 +629,18 @@ function enchantersCard(w) {
     (why ? '<p class="meta">' + esc(w.enchWhy) + " : " + esc(why) + "</p>" : "") + "</section>";
 }
 
-// One loot card (BotLoot.log): where (dungeon, raid, world) and how good (rare+, or uncommon+ once the module notes them).
+// General loot: every find of BotLoot.log in one place (the Chat page's notable finds moved here, the user 24/11).
+function vivantLoot(body, w) {
+  body.innerHTML = VIVANT.loot ? lootCard(w, VIVANT.loot) : '<section class="card"><p class="empty">' + esc(w.lootNone) + "</p></section>";
+}
+
+// One loot card (BotLoot.log): where (dungeon, raid, world) and how good. Dungeons and raids show rare and epic only
+// (the user: "Non, bleu et épique"); the quality choice applies to the world's finds.
 let LOOT_WHERE = "", LOOT_MIN = 3;
 function lootCard(w, loot) {
   if (!loot) return "";
   const classes = (typeof LAST !== "undefined" && LAST && LAST.classNames) || {};
-  const all = (loot.rows || []).filter(r => r.quality >= LOOT_MIN);
+  const all = (loot.rows || []).filter(r => r.quality >= (r.where === "dungeon" || r.where === "raid" ? 3 : LOOT_MIN));
   const shown = all.filter(r => !LOOT_WHERE || r.where === LOOT_WHERE).slice(0, 40);
   const pills = '<div class="tabs" role="tablist">' + ["", "dungeon", "raid", "world"].map(k => '<button type="button" data-lwhere="' + k + '" aria-selected="' +
     (k === LOOT_WHERE) + '">' + esc(k ? w.lootWhere[k] : w.lootAll) + (k ? " · " + all.filter(r => r.where === k).length : "") + "</button>").join("") +
@@ -753,6 +759,8 @@ document.addEventListener("click", event => {
 function showVivantPage(page) {
   clearInterval(vivantTimer);
   if (page !== "vivant") return;
+  const asked = hashParts()[1];          // "#vivant/loot": open on that tab
+  if (asked && VW().tabs[asked]) VIVANT_TAB = asked;
   loadVivant();
   vivantTimer = setInterval(() => { if (!document.hidden) loadVivant(); }, 15000);
 }

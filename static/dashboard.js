@@ -79,7 +79,7 @@ const WORDS = {
     tagline: "Conquest of Azeroth · bots, live",
     searchBot: "Search a bot", otherLang: "FR",
     navWorld: "World", navBots: "Bots", navStats: "Stats",
-    navChat: "Chat & Loot", navSettings: "Settings", navArmory: "Armory",
+    navChat: "Chat & Loot", navChatOnly: "Chat", navSettings: "Settings", navArmory: "Armory",
     navRealms: "Realms", navServer: "Server", navMarket: "Auction house", navVivant: "Living world", navGm: "Game master",
     pageTitles: { world: "World", bots: "Bots", stats: "Stats", realms: "Realms", server: "Server health", vivant: "Living world",
       market: "Auction house", gm: "Game master tools",
@@ -205,7 +205,7 @@ const WORDS = {
     tagline: "Conquest of Azeroth · bots en direct",
     searchBot: "Chercher un bot", otherLang: "EN",
     navWorld: "Monde", navBots: "Bots", navStats: "Statistiques",
-    navChat: "Chat et butin", navSettings: "Réglages", navArmory: "Armurerie",
+    navChat: "Chat et butin", navChatOnly: "Chat", navSettings: "Réglages", navArmory: "Armurerie",
     navRealms: "Royaumes", navServer: "Serveur", navMarket: "Hôtel des ventes", navVivant: "Monde vivant", navGm: "Maître de jeu",
     pageTitles: { world: "Monde", bots: "Bots", stats: "Statistiques", realms: "Royaumes", server: "Santé du serveur", vivant: "Monde vivant",
       market: "Hôtel des ventes", gm: "Outils de maître de jeu",
@@ -295,6 +295,13 @@ try {
   if (stored === "fr" || stored === "en") lang = stored;
 } catch (error) { /* private window: English it is */ }
 let W = WORDS[lang];
+/* private:start */// The private dashboard has all the loot in one place, Living world > General loot (the user, 24/11): the Chat page
+// keeps the chat only. The public copy has no Living world, so its Chat & Loot page keeps the notable finds.
+if (!PUBLIC) {
+  for (const words of Object.values(WORDS)) { words.navChat = words.navChatOnly; words.pageTitles.chat = words.navChatOnly; }
+  const lootCard = document.getElementById("lootCard");
+  if (lootCard) lootCard.remove();
+}/* private:end */
 
 const NS = "http://www.w3.org/2000/svg";
 let nf = new Intl.NumberFormat(W.locale);
@@ -377,6 +384,8 @@ function hashParts() {
 let PAGE = "world";
 function showPage() {
   const wanted = hashParts()[0];
+  /* private:start */// Old links to the loot (and a short "#loot") open Living world > General loot.
+  if (!PUBLIC && wanted === "loot") { location.replace("#vivant/loot"); return; }/* private:end */
   PAGE = PAGES.includes(wanted) && !(wanted === "realms" && REALMS && REALMS.length < 2) ? wanted : "world";
   for (const page of document.querySelectorAll(".page")) page.hidden = page.dataset.page !== PAGE;
   for (const link of document.querySelectorAll(".nav-link")) {
@@ -1275,6 +1284,7 @@ async function loadBotChat(name) {
 
 function renderLoot(data) {
   const host = document.getElementById("loot");
+  if (!host) return;                   // private dashboard: the loot lives in Living world
   const loot = data.loot;
   const sub = document.getElementById("lootSub");
   host.innerHTML = "";
