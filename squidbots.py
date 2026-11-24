@@ -398,7 +398,7 @@ def loot_feed(limit=12, hours=48, path=None):
             continue
         stamp, name, cls, level, item, item_id, quality, ilvl, count = match.groups()[:9]
         when = time.mktime(time.strptime(stamp, "%Y-%m-%d %H:%M:%S"))
-        if when < since:
+        if when < since or int(quality) < 3:      # rare or better: the module also notes the uncommon ones from dungeons
             continue
         found.append({"ts": round(when), "bot": name, "cls": int(cls), "level": int(level), "item": item,
                       "itemId": int(item_id), "quality": int(quality), "ilvl": int(ilvl), "count": int(count)})
