@@ -34,6 +34,7 @@ class Vivant:
         self.creatures = {}     # creature entry -> name, read once from creature_template (the bosses of the loot card)
         self.dbc = dbc.Tables(dbc_dir) if dbc_dir else None     # Map.dbc: the dungeons' names
         self.loot = (None, None)    # ((mtime, size) of BotLoot.log, its dungeon and raid finds)
+        self.hourly = (0.0, None)    # (read at, the hourly lines of CoaBots.log): read again every 5 minutes at most
         # The module sends the auction count of the moment: the dashboard keeps the curve (a point per 15 min, 48 h).
         self.history_file = ctx.file("vivant-history.json")
         try:
@@ -181,6 +182,9 @@ class Vivant:
             out["groups"] = self._groups(out, now)
             out["loot"] = self._dungeon_loot(now)
             out["gear"] = self.gear.get(now)
+            if now - self.hourly[0] >= 300:
+                self.hourly = (now, hourly_lines(self.ctx.coa_log))
+            out["hourly"] = self.hourly[1] or {}
             return out
 
     def _dungeon_loot(self, now):
@@ -399,6 +403,54 @@ def dungeon_loot(path, keep=40, span=2 * 1024 * 1024):
             if len(rows) == keep:
                 break
     return rows
+
+
+# Hourly lines of CoaBots.log (logger playerbots.coa), newest wins:
+#   CoaEconomy: enchanters (last hour): N online, N tries, N enchantments put on, N items disenchanted; nothing put on:
+#     N no recipe, N no rod, N no reagent, N no gold, N no gain                            (CoA Economy, CoaArtisans.cpp)
+#   city squares (last hour): city unstick[ (off: counted, not moved)]: N in the floor, N still, N over the hour's cap,
+#     N with no checked arrival; found in capitals: Zone N, Zone N | samples          (CoA SquidBot, CoaPathProbe.cpp)
+STAMP = r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\s+"
+ENCHANTERS_RE = re.compile(STAMP + r".*?enchanters \(last hour\): (\d+) online, (\d+) tries, (\d+) enchantments put on, (\d+) items "
+                           r"disenchanted; nothing put on: (\d+) no recipe, (\d+) no rod, (\d+) no reagent, (\d+) no gold, (\d+) no gain")
+CAPITALS_RE = re.compile(STAMP + r".*?city squares \(last hour\): city unstick( \(off: counted, not moved\))?: (\d+) in the floor, "
+                         r"(\d+) still, (\d+) over the hour's cap, (\d+) with no checked arrival; found in capitals: ([^|]*)")
+HOURLY_SPAN = 8 * 1024 * 1024   # the lines come once an hour: look that far back in a busy log
+
+
+def hourly_lines(path, span=HOURLY_SPAN):
+    """The newest enchanters' and capitals' hourly lines of CoaBots.log, as dicts (None for one not found)."""
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            start = max(0, handle.tell() - span)
+            handle.seek(start)
+            lines = handle.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    stamp = lambda text: round(time.mktime(time.strptime(text, "%Y-%m-%d %H:%M:%S")))  # noqa: E731
+    found = {"enchanters": None, "capitals": None}
+    for line in reversed(lines[1:] if start else lines):
+        if found["enchanters"] is None and "enchanters (last hour)" in line:
+            m = ENCHANTERS_RE.match(line.strip())
+            if m:
+                n = list(map(int, m.groups()[1:]))
+                found["enchanters"] = dict(zip(("online", "tries", "enchanted", "disenchanted", "noRecipe", "noRod", "noReagent",
+                                                "noGold", "noGain"), n), at=stamp(m.group(1)))
+        elif found["capitals"] is None and "city squares (last hour): city unstick" in line:
+            m = CAPITALS_RE.match(line.strip())
+            if m:
+                zones = []
+                for part in m.group(7).strip().split(", "):
+                    name, _, count = part.strip().rpartition(" ")
+                    if name and count.isdigit():
+                        zones.append([name, int(count)])
+                found["capitals"] = {"at": stamp(m.group(1)), "off": bool(m.group(2)), "floor": int(m.group(3)),
+                                     "still": int(m.group(4)), "capped": int(m.group(5)), "noArrival": int(m.group(6)),
+                                     "zones": zones}
+        if found["enchanters"] and found["capitals"]:
+            break
+    return found
 
 
 def tail_jsonl(path, keep, span=256 * 1024):

@@ -46,6 +46,7 @@ class Gear:
                 self.running = True
                 threading.Thread(target=self._run, daemon=True).start()
             return {"at": self.last.get("at"), "bands": self.last.get("bands") or [], "days": self.last.get("days") or [],
+                    "maxLevel": self.last.get("maxLevel"), "maxSince": self.last.get("maxSince"), "bgToday": self.last.get("bgToday"),
                     "running": self.running, "error": self.error, "every": self.every}
 
     def _run(self):
@@ -85,14 +86,28 @@ class Gear:
             "JOIN {world}.item_template it ON it.entry = ii.itemEntry "
             "WHERE a.username LIKE '{bots}' AND c.totaltime > 0 GROUP BY band, it.Quality").format(
                 bots=bots, expected=",".join(map(str, EXPECTED)), **db))
-        return summarize(people, items)
+        out = summarize(people, items)
+        top = self._timed("highest level", (
+            "SELECT MAX(level) FROM {characters}.characters WHERE totaltime > 0").format(**db))
+        out["maxLevel"] = int(top[0][0]) if top and top[0] and top[0][0] not in (None, "NULL", "") else None
+        try:            # kept only with Battleground.StoreStatistics.Enable = 1; an older base may not have the table
+            played = self._timed("battlegrounds today", (
+                "SELECT COUNT(*) FROM {characters}.pvpstats_battlegrounds WHERE date >= CURDATE()").format(**db))
+            out["bgToday"] = int(played[0][0]) if played else 0
+        except Exception:  # noqa: BLE001
+            out["bgToday"] = None
+        return out
 
     def _keep(self, survey):
         day = time.strftime("%Y-%m-%d", time.localtime(survey["at"]))
         days = [d for d in self.last.get("days") or [] if d.get("day") != day]
         days.append({"day": day, "at": survey["at"],
                      "bands": [{k: b[k] for k in ("band", "bots", "level", "ilvl", "empty", "self", "other")} for b in survey["bands"]]})
-        return dict(survey, days=days[-KEEP_DAYS:])
+        # When the highest level was first reached: the survey that first saw it (to the hour).
+        since = self.last.get("maxSince")
+        if survey.get("maxLevel") is not None and survey["maxLevel"] != self.last.get("maxLevel"):
+            since = survey["at"] if (survey["maxLevel"] or 0) > (self.last.get("maxLevel") or 0) else None
+        return dict(survey, days=days[-KEEP_DAYS:], maxSince=since)
 
     def _save(self):
         try:

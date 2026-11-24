@@ -287,6 +287,10 @@ class GearTest(unittest.TestCase):
         asked = []
         def query(sql):
             asked.append(sql)
+            if "MAX(level)" in sql:
+                return [("39",)]
+            if "pvpstats_battlegrounds" in sql:
+                raise RuntimeError("Table 'c.pvpstats_battlegrounds' doesn't exist")
             return [("0", "2", "10")] if "COUNT(*), SUM(c.level)" in sql else [("0", "2", "30", "300", "30", "3", "0")]
         survey = gear.Gear(ctx, query, say=lambda *a, **k: None)
         self.assertIsNone(survey.get()["at"])
@@ -296,8 +300,29 @@ class GearTest(unittest.TestCase):
             time.sleep(0.05)
         got = survey.get()
         self.assertIsNone(got["error"])
-        self.assertEqual((got["bands"][0]["ilvl"], len(got["days"]), len(asked)), (10.0, 1, 2))
+        self.assertEqual((got["bands"][0]["ilvl"], len(got["days"]), len(asked)), (10.0, 1, 4))
+        self.assertEqual((got["maxLevel"], got["bgToday"]), (39, None))
+        self.assertTrue(got["maxSince"])
         self.assertTrue(os.path.exists(realm.file("vivant-gear.json")))
+
+
+class HourlyLinesTest(unittest.TestCase):
+    def test_enchanters_and_capitals(self):
+        from webapp import vivant
+        path = os.path.join(tempfile.mkdtemp(), "CoaBots.log")
+        with open(path, "w", encoding="utf-8") as out:
+            out.write("2026-11-24 09:00:00 CoaEconomy: enchanters (last hour): 3 online, 9 tries, 4 enchantments put on, 1 items "
+                      "disenchanted; nothing put on: 1 no recipe, 0 no rod, 2 no reagent, 0 no gold, 2 no gain\n"
+                      "2026-11-24 09:00:01 city squares (last hour): city unstick: 5 in the floor, 2 still, 0 over the hour's cap, "
+                      "1 with no checked arrival; found in capitals: Stormwind City 12, Orgrimmar 7 | Bob 1 2 3\n"
+                      "2026-11-24 10:00:00 CoaEconomy: enchanters (last hour): 4 online, 12 tries, 6 enchantments put on, 2 items "
+                      "disenchanted; nothing put on: 0 no recipe, 1 no rod, 3 no reagent, 0 no gold, 2 no gain\n"
+                      "2026-11-24 10:00:05 something else\n")
+        found = vivant.hourly_lines(path)
+        self.assertEqual((found["enchanters"]["enchanted"], found["enchanters"]["noReagent"]), (6, 3))
+        self.assertEqual((found["capitals"]["floor"], found["capitals"]["still"], found["capitals"]["off"]), (5, 2, False))
+        self.assertEqual(found["capitals"]["zones"], [["Stormwind City", 12], ["Orgrimmar", 7]])
+        self.assertIsNone(vivant.hourly_lines(path + ".none"))
 
 
 class PublicCopyTest(unittest.TestCase):

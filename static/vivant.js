@@ -5,6 +5,9 @@
 const VIVANT_WORDS = {
   en: {
     tabs: { population: "Population", monde: "World life", economy: "Economy", equipment: "Equipment", groups: "Groups & dungeons", health: "Health", events: "Journal" },
+    progress: "Progression", maxLevel: "Highest level", maxSince: t => "since " + t, medianLevel: "Median level, random bots", dungeonsToday: "Dungeon runs today",
+    bgPlayed: "Battlegrounds today", enchantsHour: "Enchantments, last hour", botsGold: "Bots' gold", auctionsNow: "Auctions",
+    hourlyAt: t => "line of " + t, bgStore: "needs Battleground.StoreStatistics.Enable = 1",
     gearTitle: "How the random bots are geared, by level band", gearBots: "Bots surveyed", gearIlvl: "Average item level worn", gearEmpty: "Empty slots",
     gearSelf: "Made by the bot itself", gearOther: "Made by another", gearAt: t => "surveyed " + t + " ago, once an hour",
     gearHead: ["Levels", "Bots", "Avg level", "Avg item level", "Empty slots", "Quality of the items worn", "Self-made", "By another"],
@@ -76,6 +79,9 @@ const VIVANT_WORDS = {
   },
   fr: {
     tabs: { population: "Population", monde: "Vie du monde", economy: "Économie", equipment: "Équipement", groups: "Groupes et donjons", health: "Santé", events: "Journal" },
+    progress: "Progression", maxLevel: "Niveau le plus haut", maxSince: t => "depuis " + t, medianLevel: "Niveau médian, bots aléatoires", dungeonsToday: "Donjons du jour",
+    bgPlayed: "Champs de bataille du jour", enchantsHour: "Enchantements, dernière heure", botsGold: "Or des bots", auctionsNow: "Enchères",
+    hourlyAt: t => "ligne de " + t, bgStore: "il faut Battleground.StoreStatistics.Enable = 1",
     gearTitle: "L’équipement des bots aléatoires, par tranche de niveaux", gearBots: "Bots relevés", gearIlvl: "Niveau d’objet moyen porté", gearEmpty: "Emplacements vides",
     gearSelf: "Fabriqué par le bot lui-même", gearOther: "Fabriqué par un autre", gearAt: t => "relevé il y a " + t + ", une fois par heure",
     gearHead: ["Niveaux", "Bots", "Niveau moyen", "Niveau d’objet moyen", "Emplacements vides", "Qualité des objets portés", "Fait soi-même", "Par un autre"],
@@ -176,7 +182,7 @@ function renderVivant() {
   const banners = (VIVANT.demo && VIVANT.demo.length ? '<div class="banner">' + esc(w.demo(VIVANT.demo.join(", "))) + "</div>" : "") +
     (VIVANT.stale && VIVANT.stale.length ? '<div class="banner">' + esc(w.stale(VIVANT.stale.join(", "))) + "</div>" : "");
   const typing = document.activeElement && document.activeElement.id === "vvLogQ";
-  host.innerHTML = banners + '<div class="tabs" role="tablist">' + tabs + '</div><div id="vivantBody"></div>';
+  host.innerHTML = banners + progressStrip(w) + '<div class="tabs" role="tablist">' + tabs + '</div><div id="vivantBody"></div>';
   const vbody = document.getElementById("vivantBody");
   // A file the realm does not write: say which option makes it, never made-up or zero figures (the Pilot, 09/11).
   const topic = { population: "world", monde: "monde", economy: "economy", groups: "groups", health: "world", events: "events" }[VIVANT_TAB];   // equipment: the database
@@ -419,6 +425,29 @@ function lastRunsCard(w, runs) {
     (r.parts > 1 ? " · " + esc(w.parts(r.parts)) : "") + "</div></td><td>" + esc(w.result[r.result] || r.result) + ' <span class="meta">' + r.bossesKilled + "/" + r.bossesTotal +
     '</span></td><td class="r">' + duration(r.durationS) + '</td><td class="r">' + (r.wipes || 0) + '</td><td class="r meta">' + esc(ago(r.endedAtMs / 1000)) + "</td></tr>").join("");
   return '<section class="card"><h2>' + esc(w.lastRuns) + '</h2><div class="scroll"><table><tbody>' + rows + "</tbody></table></div></section>";
+}
+
+// Progression, above the tabs: the figures that say how far the world went, each from where it already is.
+function progressStrip(w) {
+  const g = VIVANT.gear || {}, eco = VIVANT.economy || {}, grp = VIVANT.groups || {}, lv = (VIVANT.world || {}).leveling, ench = (VIVANT.hourly || {}).enchanters;
+  const hhmm = t => new Date(t * 1000).toLocaleString([], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  let median = "–";
+  if (lv && lv.bots && lv.bots.length) {
+    const total = lv.bots.reduce((a, b) => a + b, 0);
+    let run = 0;
+    for (let i = 0; i < lv.bots.length; i++) { run += lv.bots[i]; if (run >= total / 2) { median = i + 1; break; } }
+  }
+  const real = grp.real && grp.real.today, sim = grp.sim && grp.sim.today;
+  const runs = real || sim ? num(((real && real.runs) || 0) + ((sim && sim.runs) || 0)) : "–";
+  const money = v => (v === null || v === undefined ? "–" : coins(v));
+  return '<section class="card progress-strip"><h2>' + esc(w.progress) + "</h2>" + vivantFigures([
+    [w.maxLevel, g.maxLevel ?? "–", g.maxSince ? w.maxSince(hhmm(g.maxSince)) : ""],
+    [w.medianLevel, median, ""],
+    [w.dungeonsToday, runs, sim && real ? w.realSim(num(real.runs || 0), num(sim.runs || 0)) : ""],
+    [w.bgPlayed, g.bgToday === null || g.bgToday === undefined ? "–" : num(g.bgToday), g.bgToday === null ? w.bgStore : ""],
+    [w.enchantsHour, ench ? num(ench.enchanted) : "–", ench ? w.hourlyAt(hhmm(ench.at)) : ""],
+    [w.botsGold, money(eco.gold_bots), ""],
+    [w.auctionsNow, eco.auctions === null || eco.auctions === undefined ? "–" : num(eco.auctions), ""]]) + "</section>";
 }
 
 // The random bots' equipment (webapp/gear.py: the database, once an hour), by band of 10 levels, and its daily curve.
