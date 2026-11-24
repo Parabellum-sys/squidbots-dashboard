@@ -11,6 +11,10 @@ const VIVANT_WORDS = {
     lootWorld: "world", spreadOnStats: "The spread by level is on the Stats page.",
     capitalsTitle: "Capitals, last hour", capFloor: "Freed from the floor", capStill: "Standing still, moved", capCapped: "Over the hour's cap",
     capNoArrival: "No checked arrival", capZones: "Found in capitals", capOff: "City unstick is off: counted, not moved.", capNone: "No city squares line in CoaBots.log yet (once an hour).",
+    buysTitle: "Auction-house buys: upgrades and bags", buysNone: "No buy noted yet: the bots write them with AiPlayerbot.CoaEconomy.BotAuctions.BuyLog = 1 (CoA Bots 3.2).",
+    buysKinds: { classic: "Classic bots", selfFound: "Self-found bots" }, buysVisits: "Visits", buysUpgrades: "Upgrades", buysBags: "Bags", buysSpent: "Spent",
+    buysWhy: (b, n) => b + " without budget, " + n + " with nothing worth it", buysLast: "Last buys", buysUpgrade: "upgrade", buysBag: "bag",
+    buysGain: g => "gain " + g, buysLevel: l => "level " + l,
     enchTitle: "Enchanters, last hour", enchOnline: "Online", enchTries: "Tries", enchPut: "Enchantments put on", enchDe: "Items disenchanted",
     enchWhy: "Nothing put on", enchNone: "No enchanters line in CoaBots.log yet (once an hour).",
     enchReasons: { noRecipe: "no recipe", noRod: "no rod", noReagent: "no reagent", noGold: "no gold", noGain: "no gain" },
@@ -97,6 +101,10 @@ const VIVANT_WORDS = {
     lootWorld: "monde", spreadOnStats: "La répartition par niveau est sur la page Stats.",
     capitalsTitle: "Capitales, dernière heure", capFloor: "Sortis du sol", capStill: "Immobiles, déplacés", capCapped: "Au-delà du plafond de l’heure",
     capNoArrival: "Arrivée non vérifiée", capZones: "Trouvés en capitale", capOff: "Le déblocage en ville est coupé : compté, pas déplacé.", capNone: "Pas encore de ligne city squares dans CoaBots.log (une par heure).",
+    buysTitle: "Achats à l’hôtel des ventes : améliorations et sacs", buysNone: "Aucun achat noté pour l’instant : les bots les écrivent avec AiPlayerbot.CoaEconomy.BotAuctions.BuyLog = 1 (CoA Bots 3.2).",
+    buysKinds: { classic: "Bots classiques", selfFound: "Bots autonomes" }, buysVisits: "Visites", buysUpgrades: "Améliorations", buysBags: "Sacs", buysSpent: "Dépensé",
+    buysWhy: (b, n) => b + " sans budget, " + n + " sans rien d’intéressant", buysLast: "Derniers achats", buysUpgrade: "amélioration", buysBag: "sac",
+    buysGain: g => "gain " + g, buysLevel: l => "niveau " + l,
     enchTitle: "Enchanteurs, dernière heure", enchOnline: "En ligne", enchTries: "Essais", enchPut: "Enchantements posés", enchDe: "Objets désenchantés",
     enchWhy: "Rien posé", enchNone: "Pas encore de ligne enchanters dans CoaBots.log (une par heure).",
     enchReasons: { noRecipe: "pas de recette", noRod: "pas de bâtonnet", noReagent: "pas de composant", noGold: "pas d’or", noGain: "pas de gain" },
@@ -442,7 +450,7 @@ function vivantEconomy(body, w) {
     '<div class="grid two"><section class="card"><h2>' + esc(w.orders) + "</h2>" + table("<th>" + esc(w.item) + '</th><th class="r">' + esc(w.gold) +
       "</th><th></th><th></th>", orderRows, why("craft_orders", "CraftOrders")) + "</section>" +
     '<section class="card"><h2>' + esc(w.auctionsWeek) + '</h2><div class="chart" id="vvAh"></div></section></div>' +
-    enchantersCard(w) +
+    enchantersCard(w) + buysCard(w) +
     '<section class="card"><h2>' + esc(w.goldDays) + '</h2><div class="chart" id="vvGoldDays"></div></section>' +
     fold("eco", w.details, '<div class="grid two"><section class="card"><h2>' + esc(w.smelt) + "</h2>" + (d.smelt_24h == null ? '<p class="empty">' + esc(w.soon) + "</p>" :
       table("<th>" + esc(w.item) + '</th><th class="r">' + esc(w.qty) + "</th>", smeltRows, w.needs("Materials"))) + "</section>" +
@@ -651,6 +659,24 @@ function capitalsCard(w) {
   return '<section class="card"><h2>' + esc(w.capitalsTitle) + '</h2><p class="meta">' + esc(w.hourlyAt(hhmm(c.at))) + (c.off ? " · " + esc(w.capOff) : "") + "</p>" +
     vivantFigures([[w.capFloor, num(c.floor), ""], [w.capStill, num(c.still), ""], [w.capCapped, num(c.capped), ""], [w.capNoArrival, num(c.noArrival), ""]]) +
     (c.zones.length ? '<p class="meta">' + esc(w.capZones) + " : " + esc(c.zones.map(z => z[0] + " " + z[1]).join(", ")) + "</p>" : "") + "</section>";
+}
+
+// Auction-house buys (CoA Economy's BuyLog lines of BotLoot.log): the last hour by kind of bot, and the last buys.
+function buysCard(w) {
+  const b = VIVANT.buys || {}, hourly = b.hourly || {}, rows = b.rows || [];
+  const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const head = '<section class="card"><h2>' + esc(w.buysTitle) + "</h2>";
+  if (!Object.keys(hourly).length && !rows.length) return head + '<p class="empty">' + esc(w.buysNone) + "</p></section>";
+  const kinds = ["classic", "selfFound"].filter(k => hourly[k]).map(k => {
+    const h = hourly[k];
+    return '<h3 class="later">' + esc(w.buysKinds[k]) + ' <span class="meta">' + esc(w.hourlyAt(hhmm(h.at))) + "</span></h3>" +
+      vivantFigures([[w.buysVisits, num(h.visits), w.buysWhy(num(h.noBudget), num(h.nothing))], [w.buysUpgrades, num(h.upgrades), ""],
+        [w.buysBags, num(h.bags), ""], [w.buysSpent, coins(h.spent), ""]]);
+  }).join("");
+  const list = rows.map(r => "<tr><td>" + qualityName(r.name || "#" + r.item, r.quality) + '<div class="meta">' + esc(r.upgrade ? w.buysUpgrade : w.buysBag) +
+    (r.upgrade ? " · " + esc(w.buysGain(r.gain)) : "") + "</div></td><td>" + esc(r.bot) + '<div class="meta">' + esc(w.buysLevel(r.level)) + " · " +
+    esc(w.buysKinds[r.selfFound ? "selfFound" : "classic"]) + '</div></td><td class="r">' + coins(r.price) + '</td><td class="r meta">' + esc(ago(r.ts)) + "</td></tr>").join("");
+  return head + kinds + (list ? '<h3 class="later">' + esc(w.buysLast) + '</h3><div class="scroll loot-list"><table><tbody>' + list + "</tbody></table></div>" : "") + "</section>";
 }
 
 // Enchanters (CoA Economy's hourly line of CoaBots.log): what the bots' enchanters put on, and why not.

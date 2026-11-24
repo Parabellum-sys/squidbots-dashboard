@@ -63,6 +63,7 @@ class Vivant:
         self.dbc = dbc.Tables(dbc_dir) if dbc_dir else None     # Map.dbc: the dungeons' names
         self.loot = (None, None)    # ((mtime, size) of BotLoot.log, its dungeon and raid finds)
         self.hourly = (0.0, None)    # (read at, the hourly lines of CoaBots.log): read again every 5 minutes at most
+        self.buys = (None, None)     # (BotLoot.log's size and date, its auction-house buys): read again when it changed
         # The module sends the auction count of the moment: the dashboard keeps the curve (a point per 15 min, 48 h).
         self.history_file = ctx.file("vivant-history.json")
         try:
@@ -209,6 +210,7 @@ class Vivant:
             out["log"] = tail_text(self.ctx.coa_log, 120)
             out["groups"] = self._groups(out, now)
             out["loot"] = self._dungeon_loot(now)
+            out["buys"] = self._auction_buys()
             self.gear.extra = lambda: day_extra(out)
             out["gear"] = self.gear.get(now)
             if now - self.hourly[0] >= 300:
@@ -238,6 +240,23 @@ class Vivant:
                 row["bossName"] = self.creatures.get(row["boss"]) if row["boss"] else None
             self.loot = (key, rows)
         return {"log": True, "rows": self.loot[1]}
+
+    def _auction_buys(self):
+        """The bots' auction-house buys (CoA Economy's BuyLog lines of BotLoot.log), items named; None without the file."""
+        path = getattr(self.ctx, "loot_log", None)
+        try:
+            stat = os.stat(path) if path else None
+        except OSError:
+            stat = None
+        if stat is None:
+            return None
+        key = (stat.st_mtime_ns, stat.st_size)
+        if self.buys[0] != key:
+            buys = auction_buys(path)
+            if buys:
+                self._name_items(buys, ("rows",))
+            self.buys = (key, buys)
+        return self.buys[1]
 
     def _store_statistics(self):
         """Battleground.StoreStatistics.Enable in the worldserver.conf this realm's last start used (one folder above
@@ -465,6 +484,51 @@ def dungeon_loot(path, keep=40, span=2 * 1024 * 1024):
 #   city squares (last hour): city unstick[ (off: counted, not moved)]: N in the floor, N still, N over the hour's cap,
 #     N with no checked arrival; found in capitals: Zone N, Zone N | samples          (CoA SquidBot, CoaPathProbe.cpp)
 STAMP = r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\s+"
+# CoA Economy 3.2, AiPlayerbot.CoaEconomy.BotAuctions.BuyLog = 1 (CoaBotAuctions.cpp), in BotLoot.log:
+#   auction buys (last hour, classic bots): V visits, N without budget, N with nothing worth it, U upgrades and B bags bought for Sc
+#   auction buy: Name (level L, classic, Mc, budget Bc) bought ENTRY for Pc (an upgrade, gain G)
+BUYS_RE = re.compile(STAMP + r".*?auction buys \(last hour, (self-found|classic) bots\): (\d+) visits, (\d+) without budget, "
+                     r"(\d+) with nothing worth it, (\d+) upgrades and (\d+) bags bought for (\d+)c")
+BUY_RE = re.compile(STAMP + r".*?auction buy: (.+?) \(level (\d+), (self-found|classic), (\d+)c, budget (\d+)c\) bought (\d+) "
+                    r"for (\d+)c \((an upgrade|a bag), gain (-?[\d.]+)\)")
+
+
+def auction_buys(path, keep=40, span=2 * 1024 * 1024):
+    """{"hourly": {"classic"|"selfFound": the last hour's counts}, "rows": the last `keep` buys, newest first} from the
+    last `span` bytes of BotLoot.log; None without the file, empty parts when the module does not write them."""
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            start = max(0, handle.tell() - span)
+            handle.seek(start)
+            lines = handle.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    if start:
+        lines = lines[1:]
+    stamp = lambda text: int(time.mktime(time.strptime(text, "%Y-%m-%d %H:%M:%S")))
+    hourly, rows = {}, []
+    for line in reversed(lines):
+        if "auction buy" not in line:
+            continue
+        line = line.strip()
+        m = BUYS_RE.match(line)
+        if m:
+            kind = "selfFound" if m.group(2) == "self-found" else "classic"
+            if kind not in hourly:
+                hourly[kind] = {"at": stamp(m.group(1)), "visits": int(m.group(3)), "noBudget": int(m.group(4)),
+                                "nothing": int(m.group(5)), "upgrades": int(m.group(6)), "bags": int(m.group(7)),
+                                "spent": int(m.group(8))}
+        elif len(rows) < keep:
+            m = BUY_RE.match(line)
+            if m:
+                rows.append({"ts": stamp(m.group(1)), "bot": m.group(2), "level": int(m.group(3)),
+                             "selfFound": m.group(4) == "self-found", "money": int(m.group(5)), "budget": int(m.group(6)),
+                             "item": int(m.group(7)), "price": int(m.group(8)), "upgrade": m.group(9) == "an upgrade",
+                             "gain": float(m.group(10))})
+        if len(hourly) == 2 and len(rows) >= keep:
+            break
+    return {"hourly": hourly, "rows": rows}
 ENCHANTERS_RE = re.compile(STAMP + r".*?enchanters \(last hour\): (\d+) online, (\d+) tries, (\d+) enchantments put on, (\d+) items "
                            r"disenchanted; nothing put on: (\d+) no recipe, (\d+) no rod, (\d+) no reagent, (\d+) no gold, (\d+) no gain")
 CAPITALS_RE = re.compile(STAMP + r".*?city squares \(last hour\): city unstick( \(off: counted, not moved\))?: (\d+) in the floor, "

@@ -401,5 +401,25 @@ class PublicLivingWorldTest(unittest.TestCase):
         self.assertIn("Bot", text)
         self.assertIn("static/vivant.js", sb.public_files())
 
+
+class AuctionBuysTest(unittest.TestCase):
+    def test_hourly_counts_and_last_buys(self):
+        from webapp import vivant
+        path = os.path.join(tempfile.mkdtemp(), "BotLoot.log")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("2026-11-24 10:00:00 auction buys (last hour, classic bots): 12 visits, 3 without budget, 5 with nothing worth it, "
+                         "3 upgrades and 1 bags bought for 4500c\n"
+                         "2026-11-24 10:00:00 auction buys (last hour, self-found bots): 2 visits, 0 without budget, 2 with nothing worth it, "
+                         "0 upgrades and 0 bags bought for 0c\n"
+                         "2026-11-24 10:05:00 Lyria (class 8 level 20) looted Silk Cloth (4306) quality 1 ilvl 25 x2\n"
+                         "2026-11-24 10:10:00 auction buy: Thorgal (level 24, classic, 15000c, budget 3000c) bought 2041 for 2500c (an upgrade, gain 6.5)\n")
+        got = vivant.auction_buys(path)
+        self.assertEqual((got["hourly"]["classic"]["upgrades"], got["hourly"]["classic"]["spent"], got["hourly"]["selfFound"]["visits"]), (3, 4500, 2))
+        self.assertEqual(len(got["rows"]), 1)
+        row = got["rows"][0]
+        self.assertEqual((row["bot"], row["level"], row["item"], row["price"], row["upgrade"], row["gain"], row["selfFound"]),
+                         ("Thorgal", 24, 2041, 2500, True, 6.5, False))
+        self.assertIsNone(vivant.auction_buys(path + ".none"))
+
 if __name__ == "__main__":
     unittest.main()
