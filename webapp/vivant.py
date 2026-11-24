@@ -18,7 +18,7 @@ from webapp import dbc, gear
 TOPICS = ("world", "economy", "monde")
 MAJOR = 1           # schema version this page understands: squidbot.<topic>/1
 WATCH_EVERY = 30    # seconds between two writes of watch.json
-WAKE = 60           # seconds the modules get to write their files again after a pause, before a survey keeps their gold and levels
+FRESH_MAX = 240     # a due survey waits for world.json and economy.json written after it fell due, at most this long
 HISTORY_EVERY = 15 * 60
 HISTORY_KEEP = 48 * 3600
 WORLD_EVERY = 5 * 60
@@ -89,20 +89,35 @@ class Vivant:
         self.wanted = {}        # topic -> when a page last asked for it (the Server page wants world.json only)
         self.asked = 0.0        # last call of get(): the page polls every 15 s while it is shown
         self.resumed = 0.0      # when the watch began again after a pause
+        self.due_since = None   # when the gear survey fell due: it starts once the modules wrote after that
 
-    def unattended(self, running, stop, wake=WAKE):
-        """The day's point without a visitor: when no survey ran this hour (no page open, no public copy), wake the modules,
-        give them `wake` s to write world.json and economy.json again (gold, levels), then survey. Nothing on a stopped realm."""
+    def unattended(self, running, stop, poll=15):
+        """The day's point without a visitor: when no survey ran this hour (no page open, no public copy), ask like a page
+        does every `poll` s (watch.json kept fresh) until get() starts the survey, which waits for the modules' new files.
+        Nothing on a stopped realm."""
         g = self.gear
-        if not g.every or not g.query or g.running or time.time() - (g.last.get("at") or 0) < g.every or not running():
+        if not g.due() or not running():
             return False
-        with self.lock:
-            self.resumed = self.asked = time.time()     # the wake starts now: get() after it may survey
-            self._watch(TOPICS)
-        if stop.wait(wake) or not running():
-            return False
-        self.get()
-        return True
+        deadline = time.time() + FRESH_MAX + 2 * poll
+        while time.time() < deadline:
+            self.get()
+            if not g.due():
+                return True
+            if stop.wait(poll) or not running():
+                return False
+        return False
+
+    def _files_fresh(self, out, now):
+        """A survey keeps economy.json's gold and world.json's levels in the day's point: it starts only once both were
+        written after it fell due (their own "at"), or FRESH_MAX s after; a topic missing, made-up or in error is not waited for."""
+        if not self.gear.due(now):
+            self.due_since = None
+            return True
+        if self.due_since is None:
+            self.due_since = now
+        ats = [out[t].get("at") for t in ("world", "economy")
+               if t not in out["demo"] and t not in out["missing"] and not (out[t] or {}).get("error")]
+        return all(float(at or 0) > self.due_since for at in ats) or now - self.due_since >= FRESH_MAX
 
     def watch_world(self):
         """The Server page shows SquidBot's tick and players when the world console is off: keep world.json written."""
@@ -227,8 +242,7 @@ class Vivant:
             out["loot"] = self._dungeon_loot(now)
             out["buys"] = self._auction_buys()
             self.gear.extra = lambda: day_extra(out)
-            # Right after a pause world.json and economy.json are the old ones: the survey waits until the modules wrote again.
-            out["gear"] = self.gear.get(now, start=now - self.resumed >= WAKE - 5)
+            out["gear"] = self.gear.get(now, start=self._files_fresh(out, now))
             if now - self.hourly[0] >= 300:
                 self.hourly = (now, dict(hourly_lines(self.ctx.coa_log) or {}, storeStatistics=self._store_statistics()))
             out["hourly"] = self.hourly[1] or {}

@@ -455,34 +455,63 @@ class UnattendedSurveyTest(unittest.TestCase):
         stop, up = threading.Event(), {"v": True}
         running = lambda: up["v"]  # noqa: E731
         watch.gear.last = {"at": time.time()}                     # a visitor or the public copy surveyed this hour
-        self.assertFalse(watch.unattended(running, stop, wake=0))
-        self.assertFalse(os.path.exists(os.path.join(here, "watch.json")))
+        self.assertFalse(watch.unattended(running, stop, poll=0))
         watch.gear.last, up["v"] = {"at": 0}, False                 # realm stopped: nothing
-        self.assertFalse(watch.unattended(running, stop, wake=0))
+        self.assertFalse(watch.unattended(running, stop, poll=0))
+        self.assertEqual(asked, [])
         up["v"] = True
-        self.assertTrue(watch.unattended(running, stop, wake=0))
-        self.assertTrue(os.path.exists(os.path.join(here, "watch.json")))
-        self.assertEqual(asked, [1])
-        stop.set()                                                  # stopping: no survey after the wake
-        self.assertFalse(watch.unattended(running, stop, wake=5))
+        stop.set()                                                  # stopping: one ask, then out
+        self.assertFalse(watch.unattended(running, stop, poll=5))
         self.assertEqual(asked, [1])
 
 
 class SurveyAfterWakeTest(unittest.TestCase):
-    def test_no_survey_on_the_old_files_of_a_pause(self):
+    """The showcase on 24/11 19:27: the public copy asks every minute (watch.json always fresh), the hourly survey falls
+    due and started in that same call, on world.json and economy.json written before: the old gold and levels."""
+
+    def setUp(self):
         from webapp import vivant
-        here = tempfile.mkdtemp()
+        self.vivant = vivant
+        self.here = here = tempfile.mkdtemp()
         realm = realms.Realm("coa", 1, "CoA", {"auth": "a", "characters": "c", "world": "w"}, here, here, [], here, "rndbot",
                              here=here)
         ctx = type("Ctx", (), {"realm": realm, "file": realm.file, "coa_log": os.path.join(here, "CoaBots.log"),
                                "loot_log": os.path.join(here, "BotLoot.log"), "db": realm.db})()
-        watch = vivant.Vivant(ctx, query=lambda sql: [], squidbot_dir=here)
-        starts = []
-        watch.gear.get = lambda now, start=True: starts.append(start) or {}
-        watch.get()                                   # first call after a pause: the files are old, no survey
-        watch.resumed -= vivant.WAKE                  # a minute later the modules wrote again
-        watch.get()
-        self.assertEqual(starts, [False, True])
+        self.watch = vivant.Vivant(ctx, query=lambda sql: [], squidbot_dir=here)
+        self.started = []
+        self.watch.gear._run = lambda: self.started.append(time.time())
+        self.watch.gear.last = {"at": 0}
+
+    def write(self, at):
+        for topic in ("world", "economy"):
+            with open(os.path.join(self.here, topic + ".json"), "w", encoding="utf-8") as out:
+                json.dump({"schema": "squidbot.%s/%d" % (topic, self.vivant.MAJOR), "at": at, "every": 30, "data": {}}, out)
+            os.utime(os.path.join(self.here, topic + ".json"), ns=(int(at * 1e9),) * 2)
+
+    def test_due_survey_waits_for_files_written_after(self):
+        self.write(time.time() - 3600)
+        self.watch.get()                              # the public copy's call: the survey falls due, files old
+        self.assertEqual(self.started, [])
+        self.watch.get()                              # a minute later, the module has not written yet
+        self.assertEqual(self.started, [])
+        self.write(time.time() + 1)                   # the module wrote again
+        self.watch.get()
+        self.assertEqual(len(self.started), 1)
+
+    def test_gives_up_waiting_after_the_limit(self):
+        self.write(time.time() - 3600)
+        self.watch.get()
+        self.watch.due_since -= self.vivant.FRESH_MAX
+        self.watch.get()
+        self.assertEqual(len(self.started), 1)
+
+    def test_unattended_wake_then_survey(self):
+        self.write(time.time() - 3600)
+        stop = threading.Event()
+        threading.Timer(0.3, lambda: self.write(time.time() + 1)).start()
+        self.assertTrue(self.watch.unattended(lambda: True, stop, poll=0.1))
+        self.assertEqual(len(self.started), 1)
+        self.assertTrue(os.path.exists(os.path.join(self.here, "watch.json")))
 
 if __name__ == "__main__":
     unittest.main()
