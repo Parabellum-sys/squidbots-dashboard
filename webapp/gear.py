@@ -36,6 +36,8 @@ class Gear:
         self.running = False
         self.error = None
         self.lock = threading.Lock()
+        # Figures read elsewhere (the bots' gold, the level percentiles) kept in the same daily point: set by Vivant.
+        self.extra = None
 
     def get(self, now=None):
         """The last survey and the daily points; starts a new survey in the background when the last is an hour old."""
@@ -104,8 +106,13 @@ class Gear:
     def _keep(self, survey):
         day = time.strftime("%Y-%m-%d", time.localtime(survey["at"]))
         days = [d for d in self.last.get("days") or [] if d.get("day") != day]
-        days.append({"day": day, "at": survey["at"],
-                     "bands": [{k: b[k] for k in ("band", "bots", "level", "ilvl", "empty", "self", "other", "ench") if k in b} for b in survey["bands"]]})
+        point = {"day": day, "at": survey["at"], "bg": survey.get("bgToday"), "maxLevel": survey.get("maxLevel"),
+                 "bands": [{k: b[k] for k in ("band", "bots", "level", "ilvl", "empty", "self", "other", "ench") if k in b} for b in survey["bands"]]}
+        try:
+            point.update({k: v for k, v in (self.extra() if self.extra else {}).items() if v is not None})
+        except Exception:  # noqa: BLE001  a missing file must not cost the day's point
+            pass
+        days.append(point)
         # When the highest level was first reached: the survey that first saw it (to the hour).
         since = self.last.get("maxSince")
         if survey.get("maxLevel") is not None and survey["maxLevel"] != self.last.get("maxLevel"):

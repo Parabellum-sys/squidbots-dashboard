@@ -21,7 +21,10 @@ const VIVANT_WORDS = {
     gearHead: ["Levels", "Bots", "Avg level", "Avg item level", "Empty slots", "Quality of the items worn", "Self-made", "By another", "Enchanted"],
     gearEnch: "Enchanted pieces",
     gearFirst: "First survey under way: the figures come within a minute.", gearNone: "No random bot found in the database.",
-    gearFail: e => "The survey failed: " + e, gearCurve: "Average item level worn, day by day", gearCurveWait: "One point a day: the curve starts on the second day.",
+    gearFail: e => "The survey failed: " + e, gearCurve: "Day by day, by band of levels", gearCurveWait: "One point a day: the curve starts on the second day.",
+    gearMetric: { ilvl: "Average item level", empty: "Empty slots %", ench: "Enchanted pieces %" },
+    goldDays: "Bots' gold, day by day (30 days)", bgDays: "Battlegrounds played, day by day (30 days, as of the day's last survey)",
+    levelDays: "Random bots' levels, day by day (30 days)",
     gearNote: "Bots that have played at least once. Empty slots: of the 16 a bot is expected to fill (not the shirt, the off hand or the tabard). Self-made: items whose creator is the bot (CoA Bots' artisans sign what they make).",
     qualityNames: ["Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", "Artifact", "Heirloom"],
     allKinds: "All", noEvent: "Nothing in the journal yet.", eventsHelp: "The newest 200 lines of events.jsonl, written by the server as things happen.",
@@ -104,7 +107,10 @@ const VIVANT_WORDS = {
     gearHead: ["Niveaux", "Bots", "Niveau moyen", "Niveau d’objet moyen", "Emplacements vides", "Qualité des objets portés", "Fait soi-même", "Par un autre", "Enchantées"],
     gearEnch: "Pièces enchantées",
     gearFirst: "Premier relevé en cours : les chiffres arrivent dans la minute.", gearNone: "Aucun bot aléatoire dans la base.",
-    gearFail: e => "Le relevé a échoué : " + e, gearCurve: "Niveau d’objet moyen porté, jour par jour", gearCurveWait: "Un point par jour : la courbe commence le deuxième jour.",
+    gearFail: e => "Le relevé a échoué : " + e, gearCurve: "Jour par jour, par tranche de niveaux", gearCurveWait: "Un point par jour : la courbe commence le deuxième jour.",
+    gearMetric: { ilvl: "Niveau d’objet moyen", empty: "Emplacements vides %", ench: "Pièces enchantées %" },
+    goldDays: "Or des bots, jour par jour (30 jours)", bgDays: "Champs de bataille joués, jour par jour (30 jours, au dernier relevé du jour)",
+    levelDays: "Niveaux des bots aléatoires, jour par jour (30 jours)",
     gearNote: "Bots qui ont joué au moins une fois. Emplacements vides : parmi les 16 qu’un bot doit remplir (ni la chemise, ni la main gauche, ni le tabard). Fait soi-même : objets dont le créateur est le bot (les artisans de CoA Bots signent ce qu’ils fabriquent).",
     qualityNames: ["Médiocre", "Commun", "Inhabituel", "Rare", "Épique", "Légendaire", "Artefact", "Héritage"],
     allKinds: "Tout", noEvent: "Rien dans le journal pour l’instant.", eventsHelp: "Les 200 dernières lignes d’events.jsonl, écrites par le serveur au fil de l’eau.",
@@ -253,6 +259,8 @@ function vivantPopulation(body, w) {
       '<h2 class="later">' + esc(w.surnames) + '</h2><div id="vvSurname"></div>') + "</section></div>";
   const sides = z => { const f = z.faction || {}; return f.alliance == null && f.horde == null ? "" : w.alliance + " " + num(f.alliance || 0) + " · " + w.horde + " " + num(f.horde || 0); };
   if (d.leveling && document.getElementById("vvHourly")) levelCharts(w, d.leveling);
+  dayLines(document.getElementById("vvLevelDays"), w, (VIVANT.gear || {}).days, [["p90", "var(--gold-bright)"], ["p50", "var(--gold)"], ["p10", "#c96b3a"]]
+    .map(l => ({ name: l[0], colour: l[1], get: p => p[l[0]] })), w.levelDays, 30);
   if (ev && ev.zones && ev.zones.length)
     rankedList(document.getElementById("vvZones"), ev.zones.map(z => ({ name: z.name || "#" + z.zone, n: all(z), capital: z.capital,
       who: w.split(num(z.players || 0), num(z.alts || 0), num(z.bots || 0)) })).sort((a, b) => b.n - a.n),
@@ -309,7 +317,8 @@ function levelingCard(w, lv) {
     (lv.catchUp ? " · " + esc(lv.front ? w.frontIs(lv.front, num(lv.humans || 0)) : w.noFront(num(lv.humans || 0))) : "") +
     (lv.surveyedAt ? " · " + esc(w.surveyed(ago(lv.surveyedAt))) : "") + "</p>" +
     '<p class="meta">' + esc(w.byLevel) + " · " + esc(w.pcts(pct(.1), pct(.5), pct(.9))) + " · " + esc(w.spreadOnStats) + "</p>" +
-    '<h2 class="later">' + esc(w.hourlyTitle) + '</h2><div class="chart" id="vvHourly"></div></section>';
+    '<h2 class="later">' + esc(w.hourlyTitle) + '</h2><div class="chart" id="vvHourly"></div>' +
+    '<h2 class="later">' + esc(w.levelDays) + '</h2><div class="chart" id="vvLevelDays"></div></section>';
 }
 
 function levelCharts(w, lv) {
@@ -432,6 +441,7 @@ function vivantEconomy(body, w) {
       "</th><th></th><th></th>", orderRows, why("craft_orders", "CraftOrders")) + "</section>" +
     '<section class="card"><h2>' + esc(w.auctionsWeek) + '</h2><div class="chart" id="vvAh"></div></section></div>' +
     enchantersCard(w) +
+    '<section class="card"><h2>' + esc(w.goldDays) + '</h2><div class="chart" id="vvGoldDays"></div></section>' +
     fold("eco", w.details, '<div class="grid two"><section class="card"><h2>' + esc(w.smelt) + "</h2>" + (d.smelt_24h == null ? '<p class="empty">' + esc(w.soon) + "</p>" :
       table("<th>" + esc(w.item) + '</th><th class="r">' + esc(w.qty) + "</th>", smeltRows, w.needs("Materials"))) + "</section>" +
     '<section class="card"><h2>' + esc(w.disenchant) + "</h2>" + (d.disenchant_24h == null ? '<p class="empty">' + esc(w.soon) + "</p>" :
@@ -439,6 +449,8 @@ function vivantEconomy(body, w) {
     '<div class="grid two"><section class="card"><h2>' + esc(w.clock) + "</h2>" + clockHtml + "</section>" +
     '<section class="card"><h2>' + esc(w.ahbot) + "</h2>" + ahHtml + "</section></div>", true);
   lineChart(document.getElementById("vvAh"), d.history || [], { value: p => p.auctions, label: w.auctionsWeek, unit: "" });
+  dayLines(document.getElementById("vvGoldDays"), w, (VIVANT.gear || {}).days, [{ name: w.botsGold, colour: "var(--gold)",
+    get: p => p.gold === undefined || p.gold === null ? null : Math.round(p.gold / 10000) }], w.goldDays + " (g)", 30);
 }
 
 // Dungeon Clear's finished runs (runs.jsonl lines: camelCase, times in ms), newest first.
@@ -507,28 +519,47 @@ function vivantEquipment(body, w) {
     head + (rows ? '<div class="scroll"><table><thead><tr>' + w.gearHead.map((h, i) => "<th" + (i && i !== 5 ? ' class="r"' : "") + ">" + esc(h) + "</th>").join("") +
       "</tr></thead><tbody>" + rows + "</tbody></table></div>" : '<p class="empty">' + esc(w.gearNone) + "</p>") +
     '<p class="meta">' + esc(w.gearNote) + "</p>" + (g.error ? '<p class="meta bad-text">' + esc(w.gearFail(g.error)) + "</p>" : "") + "</section>" +
-    '<section class="card"><h2>' + esc(w.gearCurve) + '</h2><div class="chart" id="vvGear"></div></section>';
+    '<section class="card"><h2>' + esc(w.gearCurve) + '</h2><div class="tabs" role="tablist">' + Object.keys(w.gearMetric).map(k =>
+      '<button type="button" data-gmetric="' + k + '" aria-selected="' + (k === GEAR_METRIC) + '">' + esc(w.gearMetric[k]) + "</button>").join("") +
+    '</div><div class="chart" id="vvGear"></div></section>';
   gearChart(w, g.days || []);
 }
 
+let GEAR_METRIC = "ilvl";
 function gearChart(w, days) {
-  const host = document.getElementById("vvGear");
-  if (days.length < 2) { host.innerHTML = '<p class="empty">' + esc(w.gearCurveWait) + "</p>"; return; }
   const keys = [...new Set(days.flatMap(d => (d.bands || []).map(b => b.band)))].sort((a, b) => a - b);
-  const W0 = 640, H0 = 200, L = 30, R = 8, T = 8, B = 22;
-  const vals = days.flatMap(d => (d.bands || []).map(b => b.ilvl).filter(v => v));
-  const lo = Math.max(0, Math.min(...vals) - 2), hi = Math.max(...vals) + 2;
+  dayLines(document.getElementById("vvGear"), w, days, keys.map(k => ({
+    name: (k * 10 + 1) + "-" + (k * 10 + 10), colour: "hsl(" + (40 + k * 40) + ", 70%, 60%)",
+    get: d => { const b = (d.bands || []).find(e => e.band === k); return b ? b[GEAR_METRIC] : null; } })), w.gearMetric[GEAR_METRIC]);
+}
+document.addEventListener("click", event => {
+  const pill = event.target.closest("[data-gmetric]");
+  if (!pill) return;
+  GEAR_METRIC = pill.dataset.gmetric;
+  renderVivant();
+});
+
+// Curves of the daily points (webapp/gear.py keeps one a day, 90 days): the last `span` days, one line per series.
+function dayLines(host, w, days, series, label, span) {
+  if (!host) return;
+  days = (days || []).slice(-(span || 90));
+  const has = v => v !== null && v !== undefined && !Number.isNaN(v);
+  const vals = days.flatMap(d => series.map(s => s.get(d)).filter(has));
+  if (days.length < 2 || !vals.length) { host.innerHTML = '<p class="empty">' + esc(w.gearCurveWait) + "</p>"; return; }
+  const W0 = 640, H0 = 200, L = 40, R = 8, T = 8, B = 22;
+  const lo = Math.max(0, Math.min(...vals) - 1), hi = Math.max(...vals) + 1;
   const x = i => L + (W0 - L - R) * i / (days.length - 1), y = v => T + (H0 - T - B) * (1 - (v - lo) / Math.max(1, hi - lo));
-  const colour = k => "hsl(" + (40 + k * 40) + ", 70%, 60%)";
-  const path = k => days.map((d, i) => { const b = (d.bands || []).find(e => e.band === k); return b && b.ilvl ? (i ? "L" : "M") + x(i).toFixed(1) + " " + y(b.ilvl).toFixed(1) : ""; })
-    .join(" ").replace(/^ *L/, "M");
-  host.innerHTML = '<svg viewBox="0 0 ' + W0 + " " + H0 + '" role="img" aria-label="' + esc(w.gearCurve) + '" style="width:100%;height:auto">' +
-    [lo, Math.round((lo + hi) / 2), hi].map(v => '<line x1="' + L + '" x2="' + (W0 - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--hairline)"/><text x="' + (L - 4) +
-      '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="10" fill="var(--text-muted)">' + Math.round(v) + "</text>").join("") +
-    keys.map(k => '<path d="' + path(k) + '" fill="none" stroke="' + colour(k) + '" stroke-width="2"/>').join("") +
+  const path = s => { let pen = "M"; return days.map((d, i) => { const v = s.get(d); if (!has(v)) { pen = "M"; return ""; } const p = pen + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = "L"; return p; }).join(" "); };
+  const tick = v => Math.round(v * 10) / 10;
+  host.innerHTML = '<svg viewBox="0 0 ' + W0 + " " + H0 + '" role="img" aria-label="' + esc(label || "") + '" style="width:100%;height:auto">' +
+    [lo, (lo + hi) / 2, hi].map(v => '<line x1="' + L + '" x2="' + (W0 - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--hairline)"/><text x="' + (L - 4) +
+      '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="10" fill="var(--text-muted)">' + tick(v) + "</text>").join("") +
+    series.map(s => '<path d="' + path(s) + '" fill="none" stroke="' + s.colour + '" stroke-width="2"/>').join("") +
+    days.map((d, i) => series.map(s => has(s.get(d)) ? '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(s.get(d)).toFixed(1) + '" r="2.5" fill="' + s.colour + '"><title>' +
+      esc(d.day + " · " + s.name + " : " + tick(s.get(d))) + "</title></circle>" : "").join("")).join("") +
     '<text x="' + L + '" y="' + (H0 - 6) + '" font-size="10" fill="var(--text-muted)">' + esc(days[0].day) + '</text><text x="' + (W0 - R) + '" y="' + (H0 - 6) +
     '" text-anchor="end" font-size="10" fill="var(--text-muted)">' + esc(days[days.length - 1].day) + "</text></svg>" +
-    '<p class="meta">' + keys.map(k => '<span style="color:' + colour(k) + '">■</span> ' + (k * 10 + 1) + "-" + (k * 10 + 10)).join(" &nbsp; ") + "</p>";
+    (series.length > 1 ? '<p class="meta">' + series.map(s => '<span style="color:' + s.colour + '">■</span> ' + esc(s.name)).join(" &nbsp; ") + "</p>" : "");
 }
 
 function vivantGroups(body, w) {
@@ -596,7 +627,9 @@ function vivantGroups(body, w) {
       (!bg ? '<p class="meta">' + esc(w.bgSimOff) + "</p>" : '<h2 class="later">' + esc(w.bgSimTitle) + "</h2>" + (bgRunning || note(w.noBg)) +
         '<p class="meta">' + esc(w.bgToday(num(bt.matches || 0), num(bt.allianceWins || 0), num(bt.hordeWins || 0), num(bt.honor || 0))) + "</p>" +
         (bgLast ? table("", bgLast) : "")) + "</section>" +
+    '<section class="card"><h2>' + esc(w.bgDays) + '</h2><div class="chart" id="vvBgDays"></div></section>' +
     (dc.length ? fold("dc", w.dcRuns, lastRunsCard(w, dc).replace(esc(w.lastRuns), esc(w.dcRuns)), true) : "");
+  dayLines(document.getElementById("vvBgDays"), w, (VIVANT.gear || {}).days, [{ name: w.bgPlayed, colour: "var(--horde)", get: p => p.bg }], w.bgDays, 30);
 }
 
 // Folded cards: a <details> whose open state lives across the page's refreshes (every 15 s).

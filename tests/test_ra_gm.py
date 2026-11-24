@@ -287,6 +287,18 @@ class GearTest(unittest.TestCase):
         self.assertEqual(low["empty"], round(100 * (1 - 115 / 160), 1))
         self.assertEqual((high["from"], high["ilvl"], high["empty"]), (51, 60.0, round(100 * (1 - 60 / 64), 1)))
 
+    def test_daily_point_keeps_gold_levels_and_battlegrounds(self):
+        from webapp import gear, vivant
+        self.assertEqual(vivant.percentile_levels([5, 0, 3, 2]), {"p10": 1, "p50": 1, "p90": 4})
+        self.assertEqual(vivant.percentile_levels([]), {})
+        out = {"demo": [], "economy": {"gold_bots": 123456}, "world": {"leveling": {"bots": [0, 10]}}}
+        self.assertEqual(vivant.day_extra(out), {"gold": 123456, "p10": 2, "p50": 2, "p90": 2})
+        self.assertEqual(vivant.day_extra(dict(out, demo=["economy", "world"])), {})
+        g = gear.Gear.__new__(gear.Gear)
+        g.last, g.extra = {}, lambda: {"gold": 5, "p50": None}
+        kept = g._keep({"at": 1000, "bands": [], "bgToday": 7, "maxLevel": 40})
+        self.assertEqual({k: kept["days"][0].get(k) for k in ("bg", "maxLevel", "gold", "p50")}, {"bg": 7, "maxLevel": 40, "gold": 5, "p50": None})
+
     def test_enchanted_share_by_band(self):
         from webapp import gear
         people = [("0", "10", "60")]
