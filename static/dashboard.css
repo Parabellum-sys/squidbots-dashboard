@@ -911,3 +911,6 @@ dialog.armory-popup { width: min(1100px, calc(100vw - 32px)); max-width: none; m
 /* Living world: the last 40 dungeon and raid finds scroll inside their card */
 .loot-list { max-height: 420px; overflow-y: auto; }
 .loot-list td { padding-top: 3px; padding-bottom: 3px; }
+/* Living world, right under World: the page to follow the world, put forward */
+.nav-link.nav-featured { color: var(--gold-bright); border-left: 2px solid var(--gold); }
+.nav-link.nav-featured span { font-weight: 700; }
