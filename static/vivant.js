@@ -4,7 +4,14 @@
 
 const VIVANT_WORDS = {
   en: {
-    tabs: { population: "Population", monde: "World life", economy: "Economy", groups: "Groups & dungeons", health: "Health", events: "Journal" },
+    tabs: { population: "Population", monde: "World life", economy: "Economy", equipment: "Equipment", groups: "Groups & dungeons", health: "Health", events: "Journal" },
+    gearTitle: "How the random bots are geared, by level band", gearBots: "Bots surveyed", gearIlvl: "Average item level worn", gearEmpty: "Empty slots",
+    gearSelf: "Made by the bot itself", gearOther: "Made by another", gearAt: t => "surveyed " + t + " ago, once an hour",
+    gearHead: ["Levels", "Bots", "Avg level", "Avg item level", "Empty slots", "Quality of the items worn", "Self-made", "By another"],
+    gearFirst: "First survey under way: the figures come within a minute.", gearNone: "No random bot found in the database.",
+    gearFail: e => "The survey failed: " + e, gearCurve: "Average item level worn, day by day", gearCurveWait: "One point a day: the curve starts on the second day.",
+    gearNote: "Bots that have played at least once. Empty slots: of the 16 a bot is expected to fill (not the shirt, the off hand or the tabard). Self-made: items whose creator is the bot (CoA Bots' artisans sign what they make).",
+    qualityNames: ["Poor", "Common", "Uncommon", "Rare", "Epic", "Legendary", "Artifact", "Heirloom"],
     allKinds: "All", noEvent: "Nothing in the journal yet.", eventsHelp: "The newest 200 lines of events.jsonl, written by the server as things happen.",
     kind: { invasion: "Invasion", rush: "Rush", server_first: "Server first", guild: "Guild", stuck: "Stuck", unstuck: "Unstuck", boss: "Boss", wipe: "Wipe", order: "Order", error: "Error" },
     demo: t => "Made-up figures for " + t + ": the server does not write these files yet (CoA Bots 3.0).",
@@ -68,7 +75,14 @@ const VIVANT_WORDS = {
     actionsSoon: "Commands to the bots (stop, resume, summon, unstuck) arrive with the module, through the world console.",
   },
   fr: {
-    tabs: { population: "Population", monde: "Vie du monde", economy: "Économie", groups: "Groupes et donjons", health: "Santé", events: "Journal" },
+    tabs: { population: "Population", monde: "Vie du monde", economy: "Économie", equipment: "Équipement", groups: "Groupes et donjons", health: "Santé", events: "Journal" },
+    gearTitle: "L’équipement des bots aléatoires, par tranche de niveaux", gearBots: "Bots relevés", gearIlvl: "Niveau d’objet moyen porté", gearEmpty: "Emplacements vides",
+    gearSelf: "Fabriqué par le bot lui-même", gearOther: "Fabriqué par un autre", gearAt: t => "relevé il y a " + t + ", une fois par heure",
+    gearHead: ["Niveaux", "Bots", "Niveau moyen", "Niveau d’objet moyen", "Emplacements vides", "Qualité des objets portés", "Fait soi-même", "Par un autre"],
+    gearFirst: "Premier relevé en cours : les chiffres arrivent dans la minute.", gearNone: "Aucun bot aléatoire dans la base.",
+    gearFail: e => "Le relevé a échoué : " + e, gearCurve: "Niveau d’objet moyen porté, jour par jour", gearCurveWait: "Un point par jour : la courbe commence le deuxième jour.",
+    gearNote: "Bots qui ont joué au moins une fois. Emplacements vides : parmi les 16 qu’un bot doit remplir (ni la chemise, ni la main gauche, ni le tabard). Fait soi-même : objets dont le créateur est le bot (les artisans de CoA Bots signent ce qu’ils fabriquent).",
+    qualityNames: ["Médiocre", "Commun", "Inhabituel", "Rare", "Épique", "Légendaire", "Artefact", "Héritage"],
     allKinds: "Tout", noEvent: "Rien dans le journal pour l’instant.", eventsHelp: "Les 200 dernières lignes d’events.jsonl, écrites par le serveur au fil de l’eau.",
     kind: { invasion: "Invasion", rush: "Ruée", server_first: "Premier du serveur", guild: "Guilde", stuck: "Coincé", unstuck: "Décoincé", boss: "Boss", wipe: "Wipe", order: "Commande", error: "Erreur" },
     demo: t => "Données factices pour " + t + " : le serveur n'écrit pas encore ces fichiers (CoA Bots 3.0).",
@@ -165,12 +179,13 @@ function renderVivant() {
   host.innerHTML = banners + '<div class="tabs" role="tablist">' + tabs + '</div><div id="vivantBody"></div>';
   const vbody = document.getElementById("vivantBody");
   // A file the realm does not write: say which option makes it, never made-up or zero figures (the Pilot, 09/11).
-  const topic = { population: "world", monde: "monde", economy: "economy", groups: "groups", health: "world", events: "events" }[VIVANT_TAB];
+  const topic = { population: "world", monde: "monde", economy: "economy", groups: "groups", health: "world", events: "events" }[VIVANT_TAB];   // equipment: the database
   if ((VIVANT.missing || []).includes(topic)) {
     const say = topic === "groups" ? w.noDataYet : w.missing(w.files[topic], OPTION_KEYS[topic]);
     vbody.innerHTML = '<section class="card"><p class="empty">' + esc(say) + "</p></section>" + (VIVANT_TAB === "health" ? liveLogCard(w) : "");
     if (VIVANT_TAB === "health") showLiveLog(w);
-  } else ({ population: vivantPopulation, monde: vivantMonde, economy: vivantEconomy, groups: vivantGroups, health: vivantHealth, events: vivantEvents })[VIVANT_TAB](vbody, w);
+  } else ({ population: vivantPopulation, monde: vivantMonde, economy: vivantEconomy, equipment: vivantEquipment, groups: vivantGroups, health: vivantHealth,
+    events: vivantEvents })[VIVANT_TAB](vbody, w);
   const q = document.getElementById("vvLogQ");
   if (q && typing) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
@@ -404,6 +419,60 @@ function lastRunsCard(w, runs) {
     (r.parts > 1 ? " · " + esc(w.parts(r.parts)) : "") + "</div></td><td>" + esc(w.result[r.result] || r.result) + ' <span class="meta">' + r.bossesKilled + "/" + r.bossesTotal +
     '</span></td><td class="r">' + duration(r.durationS) + '</td><td class="r">' + (r.wipes || 0) + '</td><td class="r meta">' + esc(ago(r.endedAtMs / 1000)) + "</td></tr>").join("");
   return '<section class="card"><h2>' + esc(w.lastRuns) + '</h2><div class="scroll"><table><tbody>' + rows + "</tbody></table></div></section>";
+}
+
+// The random bots' equipment (webapp/gear.py: the database, once an hour), by band of 10 levels, and its daily curve.
+function vivantEquipment(body, w) {
+  const g = VIVANT.gear || {};
+  const bands = g.bands || [];
+  const head = '<section class="card"><h2>' + esc(w.gearTitle) + "</h2>";
+  if (!g.at) {
+    body.innerHTML = head + '<p class="empty">' + esc(g.error ? w.gearFail(g.error) : w.gearFirst) + "</p></section>";
+    return;
+  }
+  const sum = (key, weight) => bands.reduce((n, b) => n + (b[key] || 0) * (weight ? b[weight] || 0 : 1), 0);
+  const bots = sum("bots"), items = sum("items");
+  const avg = (key, weight) => { const total = sum(weight); return total ? sum(key, weight) / total : null; };
+  const pct = v => v === null || v === undefined ? "–" : (Math.round(v * 10) / 10) + " %";
+  const qualityBar = q => {
+    const total = Object.values(q || {}).reduce((a, b) => a + b, 0) || 1;
+    return '<div class="qbar">' + Object.keys(q || {}).sort().map(k => '<i style="width:' + (q[k] / total * 100) + "%;background:" + (QUALITY_COLORS[k] || "#888") +
+      '" title="' + esc((w.qualityNames[k] || k) + " : " + num(q[k]) + " (" + Math.round(q[k] / total * 100) + " %)") + '"></i>').join("") + "</div>";
+  };
+  const rows = bands.map(b => "<tr><td>" + b.from + "-" + b.to + '</td><td class="r">' + num(b.bots) + '</td><td class="r">' + (b.level ?? "–") +
+    '</td><td class="r">' + (b.ilvl ?? "–") + '</td><td class="r">' + pct(b.empty) + "</td><td>" + qualityBar(b.quality) + '</td><td class="r">' + pct(b.self) +
+    '</td><td class="r">' + pct(b.other) + "</td></tr>").join("");
+  body.innerHTML = vivantFigures([
+    [w.gearBots, num(bots), w.gearAt(ago(g.at))],
+    [w.gearIlvl, items ? (Math.round(avg("ilvl", "items") * 10) / 10) : "–", ""],
+    [w.gearEmpty, pct(avg("empty", "bots")), ""],
+    [w.gearSelf, pct(avg("self", "items")), ""],
+    [w.gearOther, pct(avg("other", "items")), ""]]) +
+    head + (rows ? '<div class="scroll"><table><thead><tr>' + w.gearHead.map((h, i) => "<th" + (i && i !== 5 ? ' class="r"' : "") + ">" + esc(h) + "</th>").join("") +
+      "</tr></thead><tbody>" + rows + "</tbody></table></div>" : '<p class="empty">' + esc(w.gearNone) + "</p>") +
+    '<p class="meta">' + esc(w.gearNote) + "</p>" + (g.error ? '<p class="meta bad-text">' + esc(w.gearFail(g.error)) + "</p>" : "") + "</section>" +
+    '<section class="card"><h2>' + esc(w.gearCurve) + '</h2><div class="chart" id="vvGear"></div></section>';
+  gearChart(w, g.days || []);
+}
+
+function gearChart(w, days) {
+  const host = document.getElementById("vvGear");
+  if (days.length < 2) { host.innerHTML = '<p class="empty">' + esc(w.gearCurveWait) + "</p>"; return; }
+  const keys = [...new Set(days.flatMap(d => (d.bands || []).map(b => b.band)))].sort((a, b) => a - b);
+  const W0 = 640, H0 = 200, L = 30, R = 8, T = 8, B = 22;
+  const vals = days.flatMap(d => (d.bands || []).map(b => b.ilvl).filter(v => v));
+  const lo = Math.max(0, Math.min(...vals) - 2), hi = Math.max(...vals) + 2;
+  const x = i => L + (W0 - L - R) * i / (days.length - 1), y = v => T + (H0 - T - B) * (1 - (v - lo) / Math.max(1, hi - lo));
+  const colour = k => "hsl(" + (40 + k * 40) + ", 70%, 60%)";
+  const path = k => days.map((d, i) => { const b = (d.bands || []).find(e => e.band === k); return b && b.ilvl ? (i ? "L" : "M") + x(i).toFixed(1) + " " + y(b.ilvl).toFixed(1) : ""; })
+    .join(" ").replace(/^ *L/, "M");
+  host.innerHTML = '<svg viewBox="0 0 ' + W0 + " " + H0 + '" role="img" aria-label="' + esc(w.gearCurve) + '" style="width:100%;height:auto">' +
+    [lo, Math.round((lo + hi) / 2), hi].map(v => '<line x1="' + L + '" x2="' + (W0 - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--hairline)"/><text x="' + (L - 4) +
+      '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="10" fill="var(--text-muted)">' + Math.round(v) + "</text>").join("") +
+    keys.map(k => '<path d="' + path(k) + '" fill="none" stroke="' + colour(k) + '" stroke-width="2"/>').join("") +
+    '<text x="' + L + '" y="' + (H0 - 6) + '" font-size="10" fill="var(--text-muted)">' + esc(days[0].day) + '</text><text x="' + (W0 - R) + '" y="' + (H0 - 6) +
+    '" text-anchor="end" font-size="10" fill="var(--text-muted)">' + esc(days[days.length - 1].day) + "</text></svg>" +
+    '<p class="meta">' + keys.map(k => '<span style="color:' + colour(k) + '">■</span> ' + (k * 10 + 1) + "-" + (k * 10 + 10)).join(" &nbsp; ") + "</p>";
 }
 
 function vivantGroups(body, w) {

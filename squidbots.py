@@ -1081,7 +1081,7 @@ class Context:
         self.market = market.Market(mysql, self)
         # Made-up figures only on a test realm ("vivantDemo": true in dashboard.json); players see what to turn on.
         self.vivant = vivant.Vivant(self, mysql, SETTINGS.get("squidbotDir"), demo=bool(SETTINGS.get("vivantDemo")),
-                                    dbc_dir=DBC_DIR)
+                                    dbc_dir=DBC_DIR, gear_every=int(SETTINGS.get("gearEvery", 3600) or 0))
         self._armory = None
         self.armory_error = None
 

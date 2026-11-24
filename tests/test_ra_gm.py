@@ -8,6 +8,7 @@ import socket
 import sys
 import tempfile
 import threading
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -262,6 +263,41 @@ class DungeonLootTest(unittest.TestCase):
             out.write("\n".join(self.LINES) + "\n")
         rows = watch._dungeon_loot(0)["rows"]
         self.assertEqual((rows[1]["bossName"], rows[0]["bossName"], rows[1]["mapName"]), ("Antu'sul", None, None))
+
+
+class GearTest(unittest.TestCase):
+    def test_summary_by_band(self):
+        from webapp import gear
+        people = [("0", "10", "60"), ("5", "4", "220")]
+        items = [("0", "1", "100", "800", "95", "5", "2"), ("0", "2", "20", "300", "20", "10", "0"),
+                 ("5", "3", "60", "3600", "60", "0", "6")]
+        bands = gear.summarize(people, items)["bands"]
+        low, high = bands
+        self.assertEqual((low["from"], low["to"], low["bots"], low["level"], low["items"]), (1, 10, 10, 6.0, 120))
+        self.assertEqual((low["ilvl"], low["self"], low["other"], low["quality"]), (9.2, 12.5, 1.7, {"1": 100, "2": 20}))
+        self.assertEqual(low["empty"], round(100 * (1 - 115 / 160), 1))
+        self.assertEqual((high["from"], high["ilvl"], high["empty"]), (51, 60.0, round(100 * (1 - 60 / 64), 1)))
+
+    def test_survey_in_the_background_once_an_hour(self):
+        from webapp import gear
+        here = tempfile.mkdtemp()
+        realm = realms.Realm("coa", 1, "CoA", {"auth": "a", "characters": "c", "world": "w"}, here, here, [], here, "rndbot",
+                             here=here)
+        ctx = type("Ctx", (), {"realm": realm, "file": realm.file, "db": realm.db, "bot_like": realm.bot_like})()
+        asked = []
+        def query(sql):
+            asked.append(sql)
+            return [("0", "2", "10")] if "COUNT(*), SUM(c.level)" in sql else [("0", "2", "30", "300", "30", "3", "0")]
+        survey = gear.Gear(ctx, query, say=lambda *a, **k: None)
+        self.assertIsNone(survey.get()["at"])
+        for _ in range(50):
+            if not survey.running:
+                break
+            time.sleep(0.05)
+        got = survey.get()
+        self.assertIsNone(got["error"])
+        self.assertEqual((got["bands"][0]["ilvl"], len(got["days"]), len(asked)), (10.0, 1, 2))
+        self.assertTrue(os.path.exists(realm.file("vivant-gear.json")))
 
 
 class PublicCopyTest(unittest.TestCase):

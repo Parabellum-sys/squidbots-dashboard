@@ -914,3 +914,6 @@ dialog.armory-popup { width: min(1100px, calc(100vw - 32px)); max-width: none; m
 /* Living world, right under World: the page to follow the world, put forward */
 .nav-link.nav-featured { color: var(--gold-bright); border-left: 2px solid var(--gold); }
 .nav-link.nav-featured span { font-weight: 700; }
+/* Living world, Equipment: the quality of the items worn, as one bar */
+.qbar { display: flex; height: 10px; min-width: 120px; border-radius: 2px; overflow: hidden; background: var(--hairline); }
+.qbar i { display: block; height: 100%; }

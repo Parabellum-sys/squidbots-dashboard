@@ -1,0 +1,135 @@
+"""How well the random bots are geared, by band of 10 levels: read from the database at most once an hour.
+
+Only the bots that have played (totaltime > 0: a bot account made but never logged in has its starting kit). For each
+band: bots and their average level, worn items and their average item level, empty slots, items by quality,
+and the share of items the bot made itself (item_instance.creatorGuid = the bot: CoA Bots' artisans sign what they
+make) or that another character made. One point a day is kept in data/<realm>/vivant-gear.json for the curves.
+
+The survey runs on a thread of its own, never while a page waits: a page gets the last one. Each query's time goes to
+the dashboard's own output ("Gear survey: ... ms"), so its cost on a large realm can be read there.
+"""
+import json
+import os
+import threading
+import time
+
+EVERY = 3600            # seconds between two surveys
+KEEP_DAYS = 90
+# Equipment slots 0-18. Not counted as empty: the shirt (3), the off hand (16: two-handed weapons leave it empty) and the
+# tabard (18). The 16 others are expected filled.
+EXPECTED = (0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17)
+
+
+def band_of(level):
+    return max(0, (int(level) - 1) // 10)
+
+
+class Gear:
+    def __init__(self, ctx, query, every=EVERY, say=print):
+        self.ctx, self.query, self.every, self.say = ctx, query, every, say
+        self.path = ctx.file("vivant-gear.json")
+        try:
+            saved = json.load(open(self.path, encoding="utf-8"))
+        except (OSError, ValueError):
+            saved = {}
+        self.last = saved if isinstance(saved, dict) else {}
+        self.running = False
+        self.error = None
+        self.lock = threading.Lock()
+
+    def get(self, now=None):
+        """The last survey and the daily points; starts a new survey in the background when the last is an hour old."""
+        now = now or time.time()
+        with self.lock:
+            due = self.every and self.query and not self.running and now - (self.last.get("at") or 0) >= self.every
+            if due:
+                self.running = True
+                threading.Thread(target=self._run, daemon=True).start()
+            return {"at": self.last.get("at"), "bands": self.last.get("bands") or [], "days": self.last.get("days") or [],
+                    "running": self.running, "error": self.error, "every": self.every}
+
+    def _run(self):
+        try:
+            survey = self.survey()
+            with self.lock:
+                self.last = self._keep(survey)
+                self.error = None
+            self._save()
+        except Exception as error:  # noqa: BLE001  the page says it, and the last survey stays
+            with self.lock:
+                self.error = str(error)
+            self.say("Gear survey failed: %s" % error, flush=True)
+        finally:
+            with self.lock:
+                self.running = False
+
+    def _timed(self, label, sql):
+        start = time.perf_counter()
+        rows = self.query(sql)
+        self.say("Gear survey (%s): %s took %d ms, %d rows" % (self.ctx.realm.key, label, (time.perf_counter() - start) * 1000,
+                                                             len(rows)), flush=True)
+        return rows
+
+    def survey(self):
+        db, bots = self.ctx.db, self.ctx.bot_like
+        people = self._timed("bots", (
+            "SELECT LEAST(FLOOR((c.level - 1) / 10), 7) band, COUNT(*), SUM(c.level) "
+            "FROM {characters}.characters c JOIN {auth}.account a ON a.id = c.account "
+            "WHERE a.username LIKE '{bots}' AND c.totaltime > 0 GROUP BY band").format(bots=bots, **db))
+        items = self._timed("items", (
+            "SELECT LEAST(FLOOR((c.level - 1) / 10), 7) band, it.Quality, COUNT(*), SUM(it.ItemLevel), "
+            "SUM(ci.slot IN ({expected})), SUM(ii.creatorGuid = c.guid), SUM(ii.creatorGuid <> 0 AND ii.creatorGuid <> c.guid) "
+            "FROM {characters}.characters c JOIN {auth}.account a ON a.id = c.account "
+            "JOIN {characters}.character_inventory ci ON ci.guid = c.guid AND ci.bag = 0 AND ci.slot < 19 AND ci.slot NOT IN (3, 18) "
+            "JOIN {characters}.item_instance ii ON ii.guid = ci.item "
+            "JOIN {world}.item_template it ON it.entry = ii.itemEntry "
+            "WHERE a.username LIKE '{bots}' AND c.totaltime > 0 GROUP BY band, it.Quality").format(
+                bots=bots, expected=",".join(map(str, EXPECTED)), **db))
+        return summarize(people, items)
+
+    def _keep(self, survey):
+        day = time.strftime("%Y-%m-%d", time.localtime(survey["at"]))
+        days = [d for d in self.last.get("days") or [] if d.get("day") != day]
+        days.append({"day": day, "at": survey["at"],
+                     "bands": [{k: b[k] for k in ("band", "bots", "level", "ilvl", "empty", "self", "other")} for b in survey["bands"]]})
+        return dict(survey, days=days[-KEEP_DAYS:])
+
+    def _save(self):
+        try:
+            tmp = self.path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as handle:
+                json.dump(self.last, handle)
+            os.replace(tmp, self.path)
+        except OSError:
+            pass
+
+
+def summarize(people, items):
+    """Rows of the two queries -> one dict per band (percentages are of worn items, empty of expected slots)."""
+    bands = {}
+    for band, count, levels in people:
+        bands[int(band)] = {"band": int(band), "from": int(band) * 10 + 1, "to": int(band) * 10 + 10, "bots": int(count),
+                            "levelSum": int(levels or 0), "items": 0, "ilvlSum": 0, "filled": 0, "self": 0, "other": 0,
+                            "quality": {}}
+    for band, quality, count, ilvl, filled, own, other in items:
+        b = bands.get(int(band))
+        if not b:
+            continue
+        b["items"] += int(count)
+        b["ilvlSum"] += int(ilvl or 0)
+        b["filled"] += int(filled or 0)
+        b["self"] += int(own or 0)
+        b["other"] += int(other or 0)
+        b["quality"][str(int(quality))] = b["quality"].get(str(int(quality)), 0) + int(count)
+    out = []
+    for key in sorted(bands):
+        b = bands[key]
+        bots, worn = b["bots"], b["items"]
+        out.append({"band": b["band"], "from": b["from"], "to": b["to"], "bots": bots,
+                    "level": round(b["levelSum"] / bots, 1) if bots else None,
+                    "items": worn, "ilvl": round(b["ilvlSum"] / worn, 1) if worn else None,
+                    "empty": round(100 * (1 - b["filled"] / (bots * len(EXPECTED))), 1) if bots else None,
+                    "quality": b["quality"],
+                    "self": round(100 * b["self"] / worn, 1) if worn else 0,
+                    "other": round(100 * b["other"] / worn, 1) if worn else 0})
+    return {"at": int(time.time()), "bands": out}

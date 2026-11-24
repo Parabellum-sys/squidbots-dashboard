@@ -13,7 +13,7 @@ import re
 import threading
 import time
 
-from webapp import dbc
+from webapp import dbc, gear
 
 TOPICS = ("world", "economy", "monde")
 MAJOR = 1           # schema version this page understands: squidbot.<topic>/1
@@ -27,8 +27,9 @@ RAMP_AFTER = 300    # ...and the tick is counted from 5 minutes later (the user,
 
 
 class Vivant:
-    def __init__(self, ctx, query=None, squidbot_dir=None, demo=False, dbc_dir=None):
+    def __init__(self, ctx, query=None, squidbot_dir=None, demo=False, dbc_dir=None, gear_every=gear.EVERY):
         self.ctx, self.query = ctx, query
+        self.gear = gear.Gear(ctx, query, every=gear_every)     # the bots' equipment, surveyed at most once an hour
         self.items = {}     # item entry -> (name, quality), read once from item_template
         self.creatures = {}     # creature entry -> name, read once from creature_template (the bosses of the loot card)
         self.dbc = dbc.Tables(dbc_dir) if dbc_dir else None     # Map.dbc: the dungeons' names
@@ -179,6 +180,7 @@ class Vivant:
             out["log"] = tail_text(self.ctx.coa_log, 120)
             out["groups"] = self._groups(out, now)
             out["loot"] = self._dungeon_loot(now)
+            out["gear"] = self.gear.get(now)
             return out
 
     def _dungeon_loot(self, now):
