@@ -28,6 +28,7 @@ the main professions keep their names from the table below, and the page says na
 Icons (icons.py): the name from world.itemdisplayinfo_dbc or ItemDisplayInfo.dbc, the picture from a local
 client, else from wow.zamimg.com in the browser ("webIcons": false turns that off), else the quality frame.
 """
+import time
 import re
 
 from .dbc import Tables
@@ -134,9 +135,31 @@ class Armory:
         self.chars, self.auth, self.world = databases["characters"], databases["auth"], databases["world"]
         self.dbc = Tables(dbc_dir)
         self.icons = Icons(icons_dir, client_dir, self.dbc, web=web_icons, search=search_client)
+        self.origin_table = (0.0, False)    # (checked at, whether characters.coa_item_origin exists): checked every 10 min
 
     def rows(self, sql, args=()):
         return self.query(build(sql, args))
+
+    def _origins(self, guid):
+        """{slot: (source, detail)} from characters.coa_item_origin (CoA Bots 3.2.3, planned: item = item_instance.guid,
+        source = loot|quest|vendor|auction|trade|start, detail = the creature, quest or vendor entry), {} without it."""
+        now = time.time()
+        if now - self.origin_table[0] > 600:
+            try:
+                found = self.rows("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = %s "
+                                  "AND table_name = 'coa_item_origin'", (self.chars,))
+                self.origin_table = (now, bool(found and _int(found[0][0])))
+            except Exception:  # noqa: BLE001
+                self.origin_table = (now, False)
+        if not self.origin_table[1]:
+            return {}
+        try:
+            rows = self.rows("SELECT ci.slot, o.source, o.detail FROM {c}.character_inventory ci "
+                             "JOIN {c}.coa_item_origin o ON o.item = ci.item "
+                             "WHERE ci.guid = %s AND ci.bag = 0 AND ci.slot < 19".format(c=self.chars), (guid,))
+        except Exception:  # noqa: BLE001  a table of another shape: the sheet shows what it knew before
+            return {}
+        return {_int(r[0]): (_null(r[1]) or "", _int(r[2])) for r in rows}
 
     def status(self):
         """What the page can show besides the database: names from the DBC files, where icons come from."""
@@ -216,6 +239,7 @@ class Armory:
             "WHERE ci.guid = %s AND ci.bag = 0 AND ci.slot < 19 ORDER BY ci.slot"
             .format(c=self.chars, w=self.world), (guid,))
         icon_names = self._icon_names(_int(row[4 + 29]) for row in inventory)
+        origins = self._origins(guid)
 
         # ---- gear
         gear, levels, totals, armour = [], [], {}, 0
@@ -252,6 +276,10 @@ class Armory:
             piece["origin"] = "self" if creator and creator == guid else "crafted" if creator else "unknown"
             if creator and creator != guid:
                 piece["crafter"] = _null(row[-1]) or None
+            if piece["origin"] == "unknown" and slot in origins and origins[slot][0]:
+                piece["origin"], detail = origins[slot]
+                if detail:
+                    piece["originDetail"] = detail
             if dmg_max:
                 piece["damage"] = [dmg_min, dmg_max]
                 piece["speed"] = round(delay / 1000.0, 2)

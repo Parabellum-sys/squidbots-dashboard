@@ -15,7 +15,8 @@ const ARMORY_WORDS = {
     loading: "Loading…", failed: "The dashboard did not answer.", level: "Level",
     backToSearch: "← Search the armory", copyLink: "Copy link", linkCopied: "Link copied",
     avgItemLevel: "Average item level", empty: "Empty", itemLevel: n => "Item level " + n,
-    origin: { self: "Self-craft", crafted: "Crafted", unknown: "Origin unknown" }, craftedBy: n => "Crafted by " + n,
+    origin: { self: "Self-craft", crafted: "Crafted", unknown: "Origin unknown", loot: "Looted", quest: "Quest reward", vendor: "Bought from a vendor",
+      auction: "Bought at the auction house", trade: "Traded", start: "Starting gear" }, craftedBy: n => "Crafted by " + n,
     originHelp: "Origin: only a crafted piece keeps its maker today; loot, quests and purchases are not kept yet.",
     enchanted: (n, m) => n + " of " + m + " pieces enchanted", enchantedMark: "Enchanted",
     requires: n => "Requires level " + n, armorValue: n => n + " Armor", damageRange: (a, b) => a + " - " + b + " Damage",
@@ -53,7 +54,8 @@ const ARMORY_WORDS = {
     loading: "Chargement…", failed: "Le dashboard n'a pas répondu.", level: "Niveau",
     backToSearch: "← Chercher dans l'armurerie", copyLink: "Copier le lien", linkCopied: "Lien copié",
     avgItemLevel: "Niveau d'objet moyen", empty: "Vide", itemLevel: n => "Niveau d'objet " + n,
-    origin: { self: "Fabriqué par lui-même", crafted: "Fabriqué", unknown: "Provenance inconnue" }, craftedBy: n => "Fabriqué par " + n,
+    origin: { self: "Fabriqué par lui-même", crafted: "Fabriqué", unknown: "Provenance inconnue", loot: "Butin", quest: "Récompense de quête", vendor: "Acheté à un marchand",
+      auction: "Acheté à l’hôtel des ventes", trade: "Échangé", start: "Équipement de départ" }, craftedBy: n => "Fabriqué par " + n,
     originHelp: "Provenance : seule une pièce fabriquée garde son artisan aujourd’hui ; butin, quêtes et achats ne sont pas encore gardés.",
     enchanted: (n, m) => n + " pièce" + (n > 1 ? "s" : "") + " enchantée" + (n > 1 ? "s" : "") + " sur " + m, enchantedMark: "Enchanté",
     requires: n => "Niveau " + n + " requis", armorValue: n => "Armure : " + n,
@@ -314,7 +316,7 @@ function itemTipHtml(piece, slotWord) {
 // Self-craft, crafted by someone, or unknown (loot, quests, purchases: not kept anywhere yet).
 function originWord(piece, words) {
   if (piece.origin === "crafted" && piece.crafter) return words.craftedBy(piece.crafter);
-  return (words.origin || {})[piece.origin] || "";
+  return (words.origin || {})[piece.origin] || piece.origin || "";
 }
 
 // dashboard.js drew its first page before this file was loaded.

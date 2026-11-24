@@ -88,7 +88,7 @@ const VIVANT_WORDS = {
     by: "by", forWhom: "for", profit: "profit", auctionsWeek: "Auctions, 48 h",
     runsToday: "Runs today", cleared: "Cleared", wipes: "Wipes", bossKills: "Bosses killed", running: "Running now",
     noRun: "No group in a dungeon right now.", dungeon: "Dungeon", runs: "Runs", median: "Median", best: "Best", started: "started",
-    bosses: "bosses", lastRuns: "Last runs", result: { clear: "cleared", wipe: "wiped", aborted: "aborted", setup_failed: "failed to start", left: "left" }, difficulty: ["", "heroic", "mythic"], perDungeon: "By dungeon",
+    bosses: "bosses", lastRuns: "Last runs", result: { clear: "cleared", wipe: "wiped", aborted: "aborted", setup_failed: "failed to start", left: "left" }, difficulty: ["", "heroic", "mythic"], perDungeon: "By dungeon", byBand: "Dungeons by level band (the group's average level)", band: "Levels",
     tick: "World tick", tickFoot: (p, m) => (p === null ? "" : "p95 " + p + " ms · ") + (m === null ? "" : "max " + m + " ms"), botsCpu: "Bots per tick", botsCpuFoot: p => "p95 " + p + " ms",
     build: "Snapshot cost", buildFoot: "on the world thread, all files", strategies: "Cost by strategy, microseconds per tick",
     stuckList: "Stuck bots", noStuck: "No bot is stuck.", since: "since", tickChart: "Tick (ms), 6 h", botsChart: "Bots online, 6 h", curveWait: "The curve draws itself as readings come in: a point every 5 minutes while this page is open.",
@@ -178,7 +178,7 @@ const VIVANT_WORDS = {
     by: "par", forWhom: "pour", profit: "bénéfice", auctionsWeek: "Enchères, 48 h",
     runsToday: "Runs du jour", cleared: "Terminés", wipes: "Wipes", bossKills: "Boss tués", running: "En cours",
     noRun: "Aucun groupe en donjon pour l'instant.", dungeon: "Donjon", runs: "Runs", median: "Médiane", best: "Record", started: "commencé",
-    bosses: "boss", lastRuns: "Derniers runs", result: { clear: "terminé", wipe: "wipe", aborted: "abandonné", setup_failed: "échec au départ", left: "quitté" }, difficulty: ["", "héroïque", "mythique"], perDungeon: "Par donjon",
+    bosses: "boss", lastRuns: "Derniers runs", result: { clear: "terminé", wipe: "wipe", aborted: "abandonné", setup_failed: "échec au départ", left: "quitté" }, difficulty: ["", "héroïque", "mythique"], perDungeon: "Par donjon", byBand: "Donjons par tranche de niveaux (niveau moyen du groupe)", band: "Niveaux",
     tick: "Tick du monde", tickFoot: (p, m) => (p === null ? "" : "p95 " + p + " ms · ") + (m === null ? "" : "max " + m + " ms"), botsCpu: "Bots par tick", botsCpuFoot: p => "p95 " + p + " ms",
     build: "Coût des snapshots", buildFoot: "sur le thread monde, tous fichiers", strategies: "Coût par stratégie, microsecondes par tick",
     stuckList: "Bots coincés", noStuck: "Aucun bot coincé.", since: "depuis", tickChart: "Tick (ms), 6 h", botsChart: "Bots en ligne, 6 h", curveWait: "La courbe se dessine au fil des relevés : un point toutes les 5 minutes tant que cette page est ouverte.",
@@ -599,6 +599,15 @@ function vivantGroups(body, w) {
       w.phase[r.phase] || r.phase, r.endsAt ? w.ends + " " + hhmm(r.endsAt) : ""].filter(Boolean).join(" · ")) + "</div></div></div>").join("") : "";
   const byRows = real ? (real.byDungeon || []).map(b => "<tr><td>" + name(b) + '</td><td class="r">' + num(b.runs) + '</td><td class="r">' + num(b.cleared) +
     '</td><td class="r">' + num(b.wipes) + '</td><td class="r">' + (b.medianS ? duration(b.medianS) : "–") + '</td><td class="r">' + (b.bestS ? duration(b.bestS) : "–") + "</td></tr>").join("") : "";
+  // CoA Bots 3.2.3 (planned): each finished run carries its group's average "level": runs by band of 10 levels.
+  const bands = {};
+  for (const r of (real && real.last) || []) {
+    if (!r.level) continue;
+    const k = Math.min(7, Math.floor((r.level - 1) / 10)), b = bands[k] || (bands[k] = { runs: 0, cleared: 0, wipes: 0 });
+    b.runs++; if (r.result === "clear") b.cleared++; b.wipes += r.wipes || 0;
+  }
+  const bandRows = Object.keys(bands).sort((a, b) => a - b).map(k => "<tr><td>" + (k * 10 + 1) + "-" + (k * 10 + 10) + '</td><td class="r">' + num(bands[k].runs) +
+    '</td><td class="r">' + num(bands[k].cleared) + '</td><td class="r">' + num(bands[k].wipes) + "</td></tr>").join("");
   const realLast = real ? (real.last || []).map(r => "<tr><td>" + name(r) + '<div class="meta">' + esc(who(r)) + "</div></td><td>" + esc(w.result[r.result] || r.result) +
     ' <span class="meta">' + num(r.bossesKilled || 0) + (r.bossesTotal ? "/" + r.bossesTotal : "") + '</span></td><td class="r">' +
     (r.endedAt && r.startedAt ? duration(r.endedAt - r.startedAt) : "–") + '</td><td class="r">' + num(r.wipes || 0) + '</td><td class="r meta">' + esc(ago(r.endedAt)) + "</td></tr>").join("") : "";
@@ -631,6 +640,8 @@ function vivantGroups(body, w) {
       (sim && st.items ? '<p class="meta">' + esc(w.simItems(num(st.items))) + "</p>" : "") + "</section></div>" +
     (byRows ? '<section class="card"><h2>' + esc(w.perDungeon) + "</h2>" + table("<th>" + esc(w.dungeon) + '</th><th class="r">' + esc(w.runs) + '</th><th class="r">' +
       esc(w.cleared) + '</th><th class="r">' + esc(w.wipes) + '</th><th class="r">' + esc(w.median) + '</th><th class="r">' + esc(w.best) + "</th>", byRows) + "</section>" : "") +
+    (bandRows ? '<section class="card"><h2>' + esc(w.byBand) + "</h2>" + table("<th>" + esc(w.band) + '</th><th class="r">' + esc(w.runs) + '</th><th class="r">' +
+      esc(w.cleared) + '</th><th class="r">' + esc(w.wipes) + "</th>", bandRows) + "</section>" : "") +
     '<div class="grid two"><section class="card"><h2>' + esc(w.lastReal) + "</h2>" + (realLast ? table("", realLast) : note(realOff || w.noRealRun)) + "</section>" +
     '<section class="card"><h2>' + esc(w.lastSim) + "</h2>" + (simLast ? table("", simLast) : note(simOff || w.noSim)) + "</section></div>" +
     '<section class="card"><h2>' + esc(w.bgNow) + "</h2>" + (realBg || note(w.noRealBg)) +

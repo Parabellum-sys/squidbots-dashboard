@@ -421,5 +421,24 @@ class AuctionBuysTest(unittest.TestCase):
                          ("Thorgal", 24, 2041, 2500, True, 6.5, False))
         self.assertIsNone(vivant.auction_buys(path + ".none"))
 
+
+class ItemOriginTest(unittest.TestCase):
+    def test_read_only_when_the_table_exists(self):
+        from webapp import armory
+        asked = []
+        exists = {"v": "0"}
+
+        def query(sql):
+            asked.append(sql)
+            if "information_schema" in sql:
+                return [(exists["v"],)]
+            return [("4", "loot", "1234"), ("15", "quest", "0")]
+        sheet = armory.Armory.__new__(armory.Armory)
+        sheet.query, sheet.chars, sheet.origin_table = query, "c", (0.0, False)
+        self.assertEqual(sheet._origins(7), {})
+        self.assertEqual(len(asked), 1)
+        exists["v"], sheet.origin_table = "1", (0.0, False)
+        self.assertEqual(sheet._origins(7), {4: ("loot", 1234), 15: ("quest", 0)})
+
 if __name__ == "__main__":
     unittest.main()
