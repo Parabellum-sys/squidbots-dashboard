@@ -440,5 +440,32 @@ class ItemOriginTest(unittest.TestCase):
         exists["v"], sheet.origin_table = "1", (0.0, False)
         self.assertEqual(sheet._origins(7), {4: ("loot", 1234), 15: ("quest", 0)})
 
+
+class UnattendedSurveyTest(unittest.TestCase):
+    def test_wakes_the_modules_then_surveys_once_an_hour(self):
+        from webapp import vivant
+        here = tempfile.mkdtemp()
+        realm = realms.Realm("coa", 1, "CoA", {"auth": "a", "characters": "c", "world": "w"}, here, here, [], here, "rndbot",
+                             here=here)
+        ctx = type("Ctx", (), {"realm": realm, "file": realm.file, "coa_log": os.path.join(here, "CoaBots.log"),
+                               "loot_log": os.path.join(here, "BotLoot.log"), "db": realm.db})()
+        watch = vivant.Vivant(ctx, query=lambda sql: [], squidbot_dir=here)
+        asked = []
+        watch.get = lambda: asked.append(1)
+        stop, up = threading.Event(), {"v": True}
+        running = lambda: up["v"]  # noqa: E731
+        watch.gear.last = {"at": time.time()}                     # a visitor or the public copy surveyed this hour
+        self.assertFalse(watch.unattended(running, stop, wake=0))
+        self.assertFalse(os.path.exists(os.path.join(here, "watch.json")))
+        watch.gear.last, up["v"] = {"at": 0}, False                 # realm stopped: nothing
+        self.assertFalse(watch.unattended(running, stop, wake=0))
+        up["v"] = True
+        self.assertTrue(watch.unattended(running, stop, wake=0))
+        self.assertTrue(os.path.exists(os.path.join(here, "watch.json")))
+        self.assertEqual(asked, [1])
+        stop.set()                                                  # stopping: no survey after the wake
+        self.assertFalse(watch.unattended(running, stop, wake=5))
+        self.assertEqual(asked, [1])
+
 if __name__ == "__main__":
     unittest.main()

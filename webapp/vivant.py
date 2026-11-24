@@ -89,6 +89,19 @@ class Vivant:
         self.asked = 0.0        # last call of get(): the page polls every 15 s while it is shown
         self.resumed = 0.0      # when the watch began again after a pause
 
+    def unattended(self, running, stop, wake=60):
+        """The day's point without a visitor: when no survey ran this hour (no page open, no public copy), wake the modules,
+        give them `wake` s to write world.json and economy.json again (gold, levels), then survey. Nothing on a stopped realm."""
+        g = self.gear
+        if not g.every or not g.query or g.running or time.time() - (g.last.get("at") or 0) < g.every or not running():
+            return False
+        with self.lock:
+            self._watch(TOPICS)
+        if stop.wait(wake) or not running():
+            return False
+        self.get()
+        return True
+
     def watch_world(self):
         """The Server page shows SquidBot's tick and players when the world console is off: keep world.json written."""
         with self.lock:

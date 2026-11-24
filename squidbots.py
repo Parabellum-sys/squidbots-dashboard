@@ -1405,6 +1405,23 @@ def publish_maps():
             os.utime(target, (here.st_atime, here.st_mtime))
 
 
+# The gear curves keep one point a day even when nobody opens the page: every SURVEY_CHECK s, each running realm
+# without a survey this hour wakes its modules and surveys (Vivant.unattended). A visitor or the public copy makes it a no-op.
+SURVEY_CHECK = 300
+SURVEY_STOP = threading.Event()
+
+
+def survey_loop():
+    while not SURVEY_STOP.wait(SURVEY_CHECK):
+        for ctx in CONTEXTS:
+            if ctx.realm.disabled or SURVEY_STOP.is_set():
+                continue
+            try:
+                ctx.vivant.unattended(lambda key=ctx.realm.key: bool(MONITOR.state(key).get("running")), SURVEY_STOP)
+            except Exception as error:  # noqa: BLE001  one realm's trouble never stops the others
+                print("Unattended survey of %s failed:" % ctx.realm.key, error, flush=True)
+
+
 def publish_loop():
     while True:
         try:
@@ -1984,6 +2001,7 @@ if __name__ == "__main__":
     if len(REALMS) > 1:
         print("Realms: %s" % ", ".join("%s (%s)" % (r.name, r.key) for r in REALMS), flush=True)
     MONITOR.start()
+    threading.Thread(target=survey_loop, daemon=True).start()
     if PUBLISH_DIR:
         threading.Thread(target=publish_loop, daemon=True).start()
         threading.Thread(target=live_publish_loop, daemon=True).start()
@@ -1996,4 +2014,7 @@ if __name__ == "__main__":
             print("Public page on the local network: http://<this PC's address>:%d (read-only)" % LAN_PORT, flush=True)
         except OSError as error:                 # port taken or refused: the dashboard itself still runs
             print("Local network page not started on %s:%d: %s" % (LAN_LISTEN, LAN_PORT, error), flush=True)
-    server.serve_forever()
+    try:
+        server.serve_forever()
+    finally:
+        SURVEY_STOP.set()
