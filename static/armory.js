@@ -15,6 +15,8 @@ const ARMORY_WORDS = {
     loading: "Loading…", failed: "The dashboard did not answer.", level: "Level",
     backToSearch: "← Search the armory", copyLink: "Copy link", linkCopied: "Link copied",
     avgItemLevel: "Average item level", empty: "Empty", itemLevel: n => "Item level " + n,
+    origin: { self: "Self-craft", crafted: "Crafted", unknown: "Origin unknown" }, craftedBy: n => "Crafted by " + n,
+    originHelp: "Origin: only a crafted piece keeps its maker today; loot, quests and purchases are not kept yet.",
     requires: n => "Requires level " + n, armorValue: n => n + " Armor", damageRange: (a, b) => a + " - " + b + " Damage",
     speed: n => "Speed " + n, dps: n => "(" + n + " damage per second)",
     statsTitle: "Stats", statsSaved: "Saved by the server at the character's last save.",
@@ -50,6 +52,8 @@ const ARMORY_WORDS = {
     loading: "Chargement…", failed: "Le dashboard n'a pas répondu.", level: "Niveau",
     backToSearch: "← Chercher dans l'armurerie", copyLink: "Copier le lien", linkCopied: "Lien copié",
     avgItemLevel: "Niveau d'objet moyen", empty: "Vide", itemLevel: n => "Niveau d'objet " + n,
+    origin: { self: "Fabriqué par lui-même", crafted: "Fabriqué", unknown: "Provenance inconnue" }, craftedBy: n => "Fabriqué par " + n,
+    originHelp: "Provenance : seule une pièce fabriquée garde son artisan aujourd’hui ; butin, quêtes et achats ne sont pas encore gardés.",
     requires: n => "Niveau " + n + " requis", armorValue: n => "Armure : " + n,
     damageRange: (a, b) => "Dégâts : " + a + " - " + b, speed: n => "Vitesse " + n, dps: n => "(" + n + " dégâts par seconde)",
     statsTitle: "Caractéristiques", statsSaved: "Enregistrées par le serveur à la dernière sauvegarde du personnage.",
@@ -176,7 +180,8 @@ async function renderCharacter(name, popup) {
       + esc(label.slice(0, 2)) + '">' : esc(label.slice(0, 2));
     return '<div class="gear-slot ' + side + '" tabindex="0" data-slot="' + slot + '"><span class="gear-icon q' + piece.quality
       + (source ? " has-icon" : "") + '">' + face + '</span><span class="gear-text"><span class="gear-name q' + piece.quality + '">'
-      + esc(piece.name) + '</span><span class="meta">' + esc(label) + " · " + piece.itemLevel + "</span></span></div>";
+      + esc(piece.name) + '</span><span class="meta">' + esc(label) + " · " + piece.itemLevel
+      + (piece.origin && piece.origin !== "unknown" ? ' · <span class="origin">' + esc(originWord(piece, words)) + "</span>" : "") + "</span></span></div>";
   };
   const stats = data.stats.values.length
     ? '<table class="details">' + data.stats.values.map(v => "<tr><th>" + esc(v.name) + "</th><td>"
@@ -210,6 +215,7 @@ async function renderCharacter(name, popup) {
       + esc(data.stats.source === "saved" ? words.statsSaved : words.statsGear) + "</p></div>"
       + '<div class="doll-side right">' + DOLL_RIGHT.map(s => tile(s, "right")).join("") + "</div>"
       + '<div class="doll-bottom">' + DOLL_BOTTOM.map(s => tile(s, "left")).join("") + "</div></section>"
+    + '<p class="meta">' + esc(words.originHelp) + "</p>"
     + '<div class="grid two"><section class="card"><h2>' + esc(words.professions) + "</h2>" + skills + "</section>"
       + '<section class="card"><h2>' + esc(words.achievements) + ' <span class="sub">' + esc(words.earned(num(earned.count)))
       + (earned.points === null ? "" : " · " + esc(words.points(num(earned.points)))) + "</span></h2>" + achievements
@@ -296,7 +302,14 @@ function itemTipHtml(piece, slotWord) {
   if (piece.enchant) lines.push('<div class="tip-green">' + esc(piece.enchant) + "</div>");
   for (const gem of piece.gems) lines.push('<div class="tip-gem">◆ ' + esc(gem) + "</div>");
   if (piece.requiredLevel > 1) lines.push("<div>" + esc(words.requires(piece.requiredLevel)) + "</div>");
+  if (piece.origin) lines.push('<div class="tip-origin">' + esc(originWord(piece, words)) + "</div>");
   return lines.join("");
+}
+
+// Self-craft, crafted by someone, or unknown (loot, quests, purchases: not kept anywhere yet).
+function originWord(piece, words) {
+  if (piece.origin === "crafted" && piece.crafter) return words.craftedBy(piece.crafter);
+  return (words.origin || {})[piece.origin] || "";
 }
 
 // dashboard.js drew its first page before this file was loaded.

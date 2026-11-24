@@ -922,3 +922,6 @@ details.fold > summary { cursor: pointer; font-family: var(--display); font-size
   color: var(--gold); padding: 4px 0; }
 details.fold[open] > summary { margin-bottom: 8px; }
 .progress-strip .figures { margin-bottom: 0; }
+/* Armory: where a piece came from (its maker, for a crafted one) */
+.gear-slot .origin { color: var(--accent); }
+.item-tip .tip-origin { color: var(--accent); margin-top: 4px; }

@@ -208,9 +208,11 @@ class Armory:
         sheet = self._character(found[0][1:])
         dbc = self.dbc
         inventory = self.rows(
-            "SELECT ci.slot, ii.itemEntry, ii.enchantments, ii.randomPropertyId, " + ITEM_COLUMNS + " "
+            "SELECT ci.slot, ii.itemEntry, ii.enchantments, ii.randomPropertyId, " + ITEM_COLUMNS + ", "
+            "ii.creatorGuid, IFNULL(maker.name, '') "
             "FROM {c}.character_inventory ci JOIN {c}.item_instance ii ON ii.guid = ci.item "
             "LEFT JOIN {w}.item_template it ON it.entry = ii.itemEntry "
+            "LEFT JOIN {c}.characters maker ON maker.guid = ii.creatorGuid AND ii.creatorGuid <> 0 "
             "WHERE ci.guid = %s AND ci.bag = 0 AND ci.slot < 19 ORDER BY ci.slot"
             .format(c=self.chars, w=self.world), (guid,))
         icon_names = self._icon_names(_int(row[4 + 29]) for row in inventory)
@@ -244,6 +246,12 @@ class Armory:
                 # The icon's file name for the item's look; the page asks icons/<name>.png, then the web.
                 "icon": icon_names.get(_int(item[29]), ""),
             }
+            # Where the piece came from. Only a crafted one says it today: its creator (CoA Bots' artisans sign what
+            # they make). Loot, quests, the auction house, a trade or equipment given at creation: not kept anywhere yet.
+            creator = _int(row[-2])
+            piece["origin"] = "self" if creator and creator == guid else "crafted" if creator else "unknown"
+            if creator and creator != guid:
+                piece["crafter"] = _null(row[-1]) or None
             if dmg_max:
                 piece["damage"] = [dmg_min, dmg_max]
                 piece["speed"] = round(delay / 1000.0, 2)
