@@ -327,7 +327,7 @@ class GearTest(unittest.TestCase):
             time.sleep(0.05)
         got = survey.get()
         self.assertIsNone(got["error"])
-        self.assertEqual((got["bands"][0]["ilvl"], len(got["days"]), len(asked)), (10.0, 1, 4))
+        self.assertEqual((got["bands"][0]["ilvl"], len(got["days"]), len(asked)), (10.0, 1, 5))
         self.assertEqual((got["maxLevel"], got["bgToday"]), (39, None))
         self.assertTrue(got["maxSince"])
         self.assertTrue(os.path.exists(realm.file("vivant-gear.json")))

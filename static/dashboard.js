@@ -95,7 +95,8 @@ const WORDS = {
     realmUptime: "Up for ",
     mapTitle: "Map", focusTitle: "Watching", focusNone: "Pick a bot on the map or in the Bots list to follow it here.",
     rosterTitle: "Every bot online", rosterFilter: "Filter by name, zone or class",
-    sortLevel: "Level", sortName: "Name", sortZone: "Zone",
+    sortLevel: "Level", sortName: "Name", sortZone: "Zone", sortIlvl: "Item level",
+    ilvlHelp: "Average item level worn, from the hourly equipment survey",
     settingsTitle: "Bot settings", reload: "Reload", applyChanges: "Apply changes",
     online: n => n + " bots online", stopped: "server stopped", unreachable: "page unreachable",
     updated: at => "updated at " + at,
@@ -221,7 +222,8 @@ const WORDS = {
     realmUptime: "En ligne depuis ",
     mapTitle: "Carte", focusTitle: "Suivi", focusNone: "Choisissez un bot sur la carte ou dans la liste des bots pour le suivre ici.",
     rosterTitle: "Tous les bots en ligne", rosterFilter: "Filtrer par nom, zone ou classe",
-    sortLevel: "Niveau", sortName: "Nom", sortZone: "Zone",
+    sortLevel: "Niveau", sortName: "Nom", sortZone: "Zone", sortIlvl: "Niveau d’objet",
+    ilvlHelp: "Niveau d’objet moyen porté, d’après le relevé horaire de l’équipement",
     settingsTitle: "Réglages des bots", reload: "Recharger", applyChanges: "Appliquer",
     online: n => n + " bots en ligne", stopped: "serveur arrêté", unreachable: "page injoignable",
     updated: at => "mis à jour à " + at,
@@ -1879,6 +1881,7 @@ function rosterRows() {
   const byName = (a, b) => a.bot.n.localeCompare(b.bot.n);
   if (ROSTER_SORT === "name") rows.sort(byName);
   else if (ROSTER_SORT === "zone") rows.sort((a, b) => a.zone.localeCompare(b.zone) || byName(a, b));
+  else if (ROSTER_SORT === "ilvl") rows.sort((a, b) => (b.bot.i ?? -1) - (a.bot.i ?? -1) || byName(a, b));
   else rows.sort((a, b) => b.level - a.level || byName(a, b));
   return rows;
 }
@@ -1898,11 +1901,12 @@ function renderRoster() {
   // The Armory button: the private dashboard only (the armory asks the game database, see static/armory.js).
   const armory = typeof openArmoryPopup === "function";
   host.innerHTML = "<table><thead><tr><th>" + esc(W.sortName) + "</th><th>" + esc(W.colClass) + '</th><th class="r">'
-    + esc(W.sortLevel) + "</th><th>" + esc(W.sortZone) + "</th><th>Doing</th><th>Health</th>" + (armory ? "<th></th>" : "") + "</tr></thead><tbody>"
+    + esc(W.sortLevel) + '</th><th class="r" title="' + esc(W.ilvlHelp) + '">' + esc(W.sortIlvl) + "</th><th>" + esc(W.sortZone) + "</th><th>Doing</th><th>Health</th>" + (armory ? "<th></th>" : "") + "</tr></thead><tbody>"
     + shown.map(r => '<tr data-bot="' + esc(r.bot.n) + '"' + (r.bot.n === FOCUS ? ' class="focused"' : "") + ">"
       + "<td>" + factionDot(r.bot.f) + "<b>" + esc(r.bot.n) + "</b></td>"
       + '<td class="meta">' + esc(r.bot.c) + (r.bot.s ? " · " + esc(r.bot.s) : "") + "</td>"
       + '<td class="r">' + esc(r.level) + "</td>"
+      + '<td class="r">' + (r.bot.i ?? '<span class="meta">-</span>') + "</td>"
       + "<td>" + esc(r.zone) + "</td>"
       + '<td class="' + (r.live && r.live.combat ? "fighting" : "meta") + '">' + esc(r.task) + "</td>"
       + '<td class="hp-cell">' + health(r) + "</td>"

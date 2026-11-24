@@ -51,6 +51,10 @@ class Gear:
                     "maxLevel": self.last.get("maxLevel"), "maxSince": self.last.get("maxSince"), "bgToday": self.last.get("bgToday"),
                     "running": self.running, "error": self.error, "every": self.every}
 
+    def item_levels(self):
+        """{bot name: average item level worn} of the last survey ({} before the first)."""
+        return self.last.get("perBot") or {}
+
     def _run(self):
         try:
             survey = self.survey()
@@ -91,6 +95,15 @@ class Gear:
             "WHERE a.username LIKE '{bots}' AND c.totaltime > 0 GROUP BY band, it.Quality").format(
                 bots=bots, expected=",".join(map(str, EXPECTED)), **db))
         out = summarize(people, items)
+        # Each bot's average item level worn, for the Bots page's roster (kept with the survey, not sent to Living world).
+        each = self._timed("item level per bot", (
+            "SELECT c.name, ROUND(AVG(it.ItemLevel), 1) "
+            "FROM {characters}.characters c JOIN {auth}.account a ON a.id = c.account "
+            "JOIN {characters}.character_inventory ci ON ci.guid = c.guid AND ci.bag = 0 AND ci.slot < 19 AND ci.slot NOT IN (3, 18) "
+            "JOIN {characters}.item_instance ii ON ii.guid = ci.item "
+            "JOIN {world}.item_template it ON it.entry = ii.itemEntry "
+            "WHERE a.username LIKE '{bots}' AND c.totaltime > 0 GROUP BY c.guid").format(bots=bots, **db))
+        out["perBot"] = {str(name): float(value) for name, value, *_ in each if value not in (None, "NULL", "")}
         top = self._timed("highest level", (
             "SELECT MAX(level) FROM {characters}.characters WHERE totaltime > 0").format(**db))
         out["maxLevel"] = int(top[0][0]) if top and top[0] and top[0][0] not in (None, "NULL", "") else None

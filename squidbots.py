@@ -741,6 +741,9 @@ class Stats:
     def collect(self):
         self.load_names()
         ctx, db = self.ctx, self.ctx.db
+        # The bots' average item level worn: the equipment survey's (hourly, webapp/gear.py), none before the first.
+        vivant_part = getattr(ctx, "vivant", None)
+        item_levels = vivant_part.gear.item_levels() if vivant_part else {}
         class_names = self.classes
         rows = mysql(
             "SELECT c.name, c.class, c.level, c.xp, c.online, TRIM(IFNULL(s.data, '0')), IFNULL(k.counter, 0), "
@@ -973,7 +976,8 @@ class Stats:
             "bots": [{"n": b["name"], "c": b["cls"], "s": b["spec"], "r": b["role"], "l": b["level"],
                       "k": b["kills"], "q": b["quests"], "g": round(b["gold"], 1), "o": b["online"],
                       "f": b["faction"], "z": self.zones.get(b["zone"], ""), "h": round(b["hours"], 1),
-                      "m": b["map"], "x": round(b["x"], 1), "y": round(b["y"], 1), "d": b["dead"]}
+                      "m": b["map"], "x": round(b["x"], 1), "y": round(b["y"], 1), "d": b["dead"],
+                      "i": item_levels.get(b["name"])}
                      for b in bots],
             "loot": loot_feed(path=ctx.loot_log),
             "classes": classes,
