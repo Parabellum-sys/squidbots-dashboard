@@ -115,9 +115,14 @@ class Vivant:
             return True
         if self.due_since is None:
             self.due_since = now
-        ats = [out[t].get("at") for t in ("world", "economy")
-               if t not in out["demo"] and t not in out["missing"] and not (out[t] or {}).get("error")]
-        return all(float(at or 0) > self.due_since for at in ats) or now - self.due_since >= FRESH_MAX
+        ats = {t: out[t].get("at") for t in ("world", "economy")
+               if t not in out["demo"] and t not in out["missing"] and not (out[t] or {}).get("error")}
+        fresh = all(float(at or 0) > self.due_since for at in ats.values())
+        if not fresh and now - self.due_since < FRESH_MAX:
+            return False
+        self.gear.why = {"due": self.due_since, "world_at": ats.get("world"), "economy_at": ats.get("economy"),
+                         "waited": int(now - self.due_since), "reason": "fresh" if fresh else "timeout"}
+        return True
 
     def watch_world(self):
         """The Server page shows SquidBot's tick and players when the world console is off: keep world.json written."""

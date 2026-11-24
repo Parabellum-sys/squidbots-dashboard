@@ -479,7 +479,13 @@ class SurveyAfterWakeTest(unittest.TestCase):
                                "loot_log": os.path.join(here, "BotLoot.log"), "db": realm.db})()
         self.watch = vivant.Vivant(ctx, query=lambda sql: [], squidbot_dir=here)
         self.started = []
-        self.watch.gear._run = lambda: self.started.append(time.time())
+        self.said = []
+        self.watch.gear.say = lambda line, **kw: self.said.append(line)
+
+        def run(why=None):
+            self.watch.gear.why_seen = why
+            self.started.append(time.time())
+        self.watch.gear._run = run
         self.watch.gear.last = {"at": 0}
 
     def write(self, at):
@@ -497,6 +503,13 @@ class SurveyAfterWakeTest(unittest.TestCase):
         self.write(time.time() + 1)                   # the module wrote again
         self.watch.get()
         self.assertEqual(len(self.started), 1)
+        why = self.watch.gear.why_seen
+        self.assertEqual((why["reason"], why["world_at"] > why["due"]), ("fresh", True))
+        self.assertTrue(any("started (fresh)" in line for line in self.said))
+        g = self.watch.gear
+        g.last = {}
+        point = g._keep({"at": time.time(), "bands": []}, why)["days"][0]
+        self.assertEqual((point["reason"], point["waited"], point["world_at"]), ("fresh", why["waited"], why["world_at"]))
 
     def test_gives_up_waiting_after_the_limit(self):
         self.write(time.time() - 3600)
@@ -504,6 +517,7 @@ class SurveyAfterWakeTest(unittest.TestCase):
         self.watch.due_since -= self.vivant.FRESH_MAX
         self.watch.get()
         self.assertEqual(len(self.started), 1)
+        self.assertEqual(self.watch.gear.why_seen["reason"], "timeout")
 
     def test_unattended_wake_then_survey(self):
         self.write(time.time() - 3600)

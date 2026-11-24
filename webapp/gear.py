@@ -38,6 +38,8 @@ class Gear:
         self.lock = threading.Lock()
         # Figures read elsewhere (the bots' gold, the level percentiles) kept in the same daily point: set by Vivant.
         self.extra = None
+        # Why the next survey starts now (set by Vivant): {"due", "world_at", "economy_at", "waited", "reason"}, logged and kept.
+        self.why = None
 
     def due(self, now=None):
         """Whether a survey would start now (the last is `every` s old, none running)."""
@@ -49,7 +51,13 @@ class Gear:
         with self.lock:
             if start and self.due(now):
                 self.running = True
-                threading.Thread(target=self._run, daemon=True).start()
+                why, self.why = self.why, None
+                if why:
+                    clock = lambda at: time.strftime("%H:%M:%S", time.localtime(float(at))) if at else "-"  # noqa: E731
+                    self.say("Gear survey (%s): due %s, world.at %s, economy.at %s, waited %d s, started (%s)" % (
+                        self.ctx.realm.key, clock(why.get("due")), clock(why.get("world_at")), clock(why.get("economy_at")),
+                        why.get("waited") or 0, why.get("reason")), flush=True)
+                threading.Thread(target=self._run, args=(why,), daemon=True).start()
             return {"at": self.last.get("at"), "bands": self.last.get("bands") or [], "days": self.last.get("days") or [],
                     "maxLevel": self.last.get("maxLevel"), "maxSince": self.last.get("maxSince"), "bgToday": self.last.get("bgToday"),
                     "running": self.running, "error": self.error, "every": self.every}
@@ -58,11 +66,11 @@ class Gear:
         """{bot name: average item level worn} of the last survey ({} before the first)."""
         return self.last.get("perBot") or {}
 
-    def _run(self):
+    def _run(self, why=None):
         try:
             survey = self.survey()
             with self.lock:
-                self.last = self._keep(survey)
+                self.last = self._keep(survey, why)
                 self.error = None
             self._save()
         except Exception as error:  # noqa: BLE001  the page says it, and the last survey stays
@@ -119,7 +127,7 @@ class Gear:
             self.say("Gear survey (%s): battlegrounds today failed: %s" % (self.ctx.realm.key, error), flush=True)
         return out
 
-    def _keep(self, survey):
+    def _keep(self, survey, why=None):
         day = time.strftime("%Y-%m-%d", time.localtime(survey["at"]))
         days = [d for d in self.last.get("days") or [] if d.get("day") != day]
         point = {"day": day, "at": survey["at"], "bg": survey.get("bgToday"), "maxLevel": survey.get("maxLevel"),
@@ -128,6 +136,7 @@ class Gear:
             point.update({k: v for k, v in (self.extra() if self.extra else {}).items() if v is not None})
         except Exception:  # noqa: BLE001  a missing file must not cost the day's point
             pass
+        point.update({k: why[k] for k in ("world_at", "economy_at", "waited", "reason") if (why or {}).get(k) is not None})
         days.append(point)
         # When the highest level was first reached: the survey that first saw it (to the hour).
         since = self.last.get("maxSince")
