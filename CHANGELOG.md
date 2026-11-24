@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.2.2 (for CoA Bots 3.2.2)
+
+- **Living world, Gear tab**: every hour the dashboard surveys what the bots wear, by band of 10 levels: average item
+  level, empty slots, pieces they made themselves or got from another crafter, and the share of enchanted pieces.
+- **Day-by-day curves**, kept 90 days: item level, empty slots and enchanted share by band, the bots' gold, and how
+  high the bots have levelled (10th, 50th and 90th percentiles). The survey also runs when nobody has the page open,
+  as long as the realm is up, so a night without a visitor leaves no hole in the curves.
+- **Leveling**: the highest level a bot has reached and when it first got there, and a level curve that goes back
+  further than the last 72 hours.
+- **General loot**: a new tab with the bots' latest blue and epic finds in dungeons and raids, read from the loot
+  journal; with the journal off, the tab says where to turn it on.
+- **Activities**: what the bots do is grouped into 6 families; the 14 detailed activities stay one click away.
+- **Armory**: enchanted pieces carry a mark on their slot and the enchantment's name in the tooltip, and each sheet
+  says how many of its pieces are enchanted.
+- **Bots page**: an item level column; name, level, item level and zone sort from their column heads, and a second
+  click reverses the order.
+- A card that depends on an option that is off by default says so and names it instead of staying blank: auction-house
+  buys (`AiPlayerbot.CoaEconomy.BotAuctions.BuyLog`), battlegrounds per day (`Battleground.StoreStatistics.Enable`),
+  the cost by strategy (`AiPlayerbot.PerfMonEnabled`). Simulated battlegrounds, off by default, show as off.
+
 ## 3.1.0 (for CoA Bots 3.1)
 
 - **Economy**: an empty sales, crafts or orders list says "nothing yet in the last 24 h" when CoA Bots says the
