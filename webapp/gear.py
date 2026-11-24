@@ -79,7 +79,9 @@ class Gear:
             "WHERE a.username LIKE '{bots}' AND c.totaltime > 0 GROUP BY band").format(bots=bots, **db))
         items = self._timed("items", (
             "SELECT LEAST(FLOOR((c.level - 1) / 10), 7) band, it.Quality, COUNT(*), SUM(it.ItemLevel), "
-            "SUM(ci.slot IN ({expected})), SUM(ii.creatorGuid = c.guid), SUM(ii.creatorGuid <> 0 AND ii.creatorGuid <> c.guid) "
+            "SUM(ci.slot IN ({expected})), SUM(ii.creatorGuid = c.guid), SUM(ii.creatorGuid <> 0 AND ii.creatorGuid <> c.guid), "
+            # the permanent enchantment is the first of item_instance.enchantments' 36 numbers (0 = none)
+            "SUM(SUBSTRING_INDEX(ii.enchantments, ' ', 1) NOT IN ('0', '')) "
             "FROM {characters}.characters c JOIN {auth}.account a ON a.id = c.account "
             "JOIN {characters}.character_inventory ci ON ci.guid = c.guid AND ci.bag = 0 AND ci.slot < 19 AND ci.slot NOT IN (3, 18) "
             "JOIN {characters}.item_instance ii ON ii.guid = ci.item "
@@ -103,7 +105,7 @@ class Gear:
         day = time.strftime("%Y-%m-%d", time.localtime(survey["at"]))
         days = [d for d in self.last.get("days") or [] if d.get("day") != day]
         days.append({"day": day, "at": survey["at"],
-                     "bands": [{k: b[k] for k in ("band", "bots", "level", "ilvl", "empty", "self", "other")} for b in survey["bands"]]})
+                     "bands": [{k: b[k] for k in ("band", "bots", "level", "ilvl", "empty", "self", "other", "ench") if k in b} for b in survey["bands"]]})
         # When the highest level was first reached: the survey that first saw it (to the hour).
         since = self.last.get("maxSince")
         if survey.get("maxLevel") is not None and survey["maxLevel"] != self.last.get("maxLevel"):
@@ -125,9 +127,9 @@ def summarize(people, items):
     bands = {}
     for band, count, levels in people:
         bands[int(band)] = {"band": int(band), "from": int(band) * 10 + 1, "to": int(band) * 10 + 10, "bots": int(count),
-                            "levelSum": int(levels or 0), "items": 0, "ilvlSum": 0, "filled": 0, "self": 0, "other": 0,
+                            "levelSum": int(levels or 0), "items": 0, "ilvlSum": 0, "filled": 0, "self": 0, "other": 0, "ench": 0,
                             "quality": {}}
-    for band, quality, count, ilvl, filled, own, other in items:
+    for band, quality, count, ilvl, filled, own, other, *more in items:   # more: the enchanted count (8th column)
         b = bands.get(int(band))
         if not b:
             continue
@@ -136,6 +138,7 @@ def summarize(people, items):
         b["filled"] += int(filled or 0)
         b["self"] += int(own or 0)
         b["other"] += int(other or 0)
+        b["ench"] += int((more[0] if more else 0) or 0)
         b["quality"][str(int(quality))] = b["quality"].get(str(int(quality)), 0) + int(count)
     out = []
     for key in sorted(bands):
@@ -147,5 +150,6 @@ def summarize(people, items):
                     "empty": round(100 * (1 - b["filled"] / (bots * len(EXPECTED))), 1) if bots else None,
                     "quality": b["quality"],
                     "self": round(100 * b["self"] / worn, 1) if worn else 0,
-                    "other": round(100 * b["other"] / worn, 1) if worn else 0})
+                    "other": round(100 * b["other"] / worn, 1) if worn else 0,
+                    "ench": round(100 * b["ench"] / worn, 1) if worn else 0})
     return {"at": int(time.time()), "bands": out}

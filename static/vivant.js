@@ -18,7 +18,8 @@ const VIVANT_WORDS = {
     hourlyAt: t => "line of " + t, bgStore: "needs Battleground.StoreStatistics.Enable = 1", bgUnread: "the battlegrounds table could not be read (dashboard output)",
     gearTitle: "How the random bots are geared, by level band", gearBots: "Bots surveyed", gearIlvl: "Average item level worn", gearEmpty: "Empty slots",
     gearSelf: "Made by the bot itself", gearOther: "Made by another", gearAt: t => "surveyed " + t + " ago, once an hour",
-    gearHead: ["Levels", "Bots", "Avg level", "Avg item level", "Empty slots", "Quality of the items worn", "Self-made", "By another"],
+    gearHead: ["Levels", "Bots", "Avg level", "Avg item level", "Empty slots", "Quality of the items worn", "Self-made", "By another", "Enchanted"],
+    gearEnch: "Enchanted pieces",
     gearFirst: "First survey under way: the figures come within a minute.", gearNone: "No random bot found in the database.",
     gearFail: e => "The survey failed: " + e, gearCurve: "Average item level worn, day by day", gearCurveWait: "One point a day: the curve starts on the second day.",
     gearNote: "Bots that have played at least once. Empty slots: of the 16 a bot is expected to fill (not the shirt, the off hand or the tabard). Self-made: items whose creator is the bot (CoA Bots' artisans sign what they make).",
@@ -100,7 +101,8 @@ const VIVANT_WORDS = {
     hourlyAt: t => "ligne de " + t, bgStore: "il faut Battleground.StoreStatistics.Enable = 1", bgUnread: "table des champs de bataille illisible (sortie du dashboard)",
     gearTitle: "L’équipement des bots aléatoires, par tranche de niveaux", gearBots: "Bots relevés", gearIlvl: "Niveau d’objet moyen porté", gearEmpty: "Emplacements vides",
     gearSelf: "Fabriqué par le bot lui-même", gearOther: "Fabriqué par un autre", gearAt: t => "relevé il y a " + t + ", une fois par heure",
-    gearHead: ["Niveaux", "Bots", "Niveau moyen", "Niveau d’objet moyen", "Emplacements vides", "Qualité des objets portés", "Fait soi-même", "Par un autre"],
+    gearHead: ["Niveaux", "Bots", "Niveau moyen", "Niveau d’objet moyen", "Emplacements vides", "Qualité des objets portés", "Fait soi-même", "Par un autre", "Enchantées"],
+    gearEnch: "Pièces enchantées",
     gearFirst: "Premier relevé en cours : les chiffres arrivent dans la minute.", gearNone: "Aucun bot aléatoire dans la base.",
     gearFail: e => "Le relevé a échoué : " + e, gearCurve: "Niveau d’objet moyen porté, jour par jour", gearCurveWait: "Un point par jour : la courbe commence le deuxième jour.",
     gearNote: "Bots qui ont joué au moins une fois. Emplacements vides : parmi les 16 qu’un bot doit remplir (ni la chemise, ni la main gauche, ni le tabard). Fait soi-même : objets dont le créateur est le bot (les artisans de CoA Bots signent ce qu’ils fabriquent).",
@@ -494,13 +496,14 @@ function vivantEquipment(body, w) {
   };
   const rows = bands.map(b => "<tr><td>" + b.from + "-" + b.to + '</td><td class="r">' + num(b.bots) + '</td><td class="r">' + (b.level ?? "–") +
     '</td><td class="r">' + (b.ilvl ?? "–") + '</td><td class="r">' + pct(b.empty) + "</td><td>" + qualityBar(b.quality) + '</td><td class="r">' + pct(b.self) +
-    '</td><td class="r">' + pct(b.other) + "</td></tr>").join("");
+    '</td><td class="r">' + pct(b.other) + '</td><td class="r">' + pct(b.ench) + "</td></tr>").join("");
   body.innerHTML = vivantFigures([
     [w.gearBots, num(bots), w.gearAt(ago(g.at))],
     [w.gearIlvl, items ? (Math.round(avg("ilvl", "items") * 10) / 10) : "–", ""],
     [w.gearEmpty, pct(avg("empty", "bots")), ""],
     [w.gearSelf, pct(avg("self", "items")), ""],
-    [w.gearOther, pct(avg("other", "items")), ""]]) +
+    [w.gearOther, pct(avg("other", "items")), ""],
+    [w.gearEnch, pct(avg("ench", "items")), ""]]) +
     head + (rows ? '<div class="scroll"><table><thead><tr>' + w.gearHead.map((h, i) => "<th" + (i && i !== 5 ? ' class="r"' : "") + ">" + esc(h) + "</th>").join("") +
       "</tr></thead><tbody>" + rows + "</tbody></table></div>" : '<p class="empty">' + esc(w.gearNone) + "</p>") +
     '<p class="meta">' + esc(w.gearNote) + "</p>" + (g.error ? '<p class="meta bad-text">' + esc(w.gearFail(g.error)) + "</p>" : "") + "</section>" +

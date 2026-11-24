@@ -17,6 +17,7 @@ const ARMORY_WORDS = {
     avgItemLevel: "Average item level", empty: "Empty", itemLevel: n => "Item level " + n,
     origin: { self: "Self-craft", crafted: "Crafted", unknown: "Origin unknown" }, craftedBy: n => "Crafted by " + n,
     originHelp: "Origin: only a crafted piece keeps its maker today; loot, quests and purchases are not kept yet.",
+    enchanted: (n, m) => n + " of " + m + " pieces enchanted", enchantedMark: "Enchanted",
     requires: n => "Requires level " + n, armorValue: n => n + " Armor", damageRange: (a, b) => a + " - " + b + " Damage",
     speed: n => "Speed " + n, dps: n => "(" + n + " damage per second)",
     statsTitle: "Stats", statsSaved: "Saved by the server at the character's last save.",
@@ -54,6 +55,7 @@ const ARMORY_WORDS = {
     avgItemLevel: "Niveau d'objet moyen", empty: "Vide", itemLevel: n => "Niveau d'objet " + n,
     origin: { self: "Fabriqué par lui-même", crafted: "Fabriqué", unknown: "Provenance inconnue" }, craftedBy: n => "Fabriqué par " + n,
     originHelp: "Provenance : seule une pièce fabriquée garde son artisan aujourd’hui ; butin, quêtes et achats ne sont pas encore gardés.",
+    enchanted: (n, m) => n + " pièce" + (n > 1 ? "s" : "") + " enchantée" + (n > 1 ? "s" : "") + " sur " + m, enchantedMark: "Enchanté",
     requires: n => "Niveau " + n + " requis", armorValue: n => "Armure : " + n,
     damageRange: (a, b) => "Dégâts : " + a + " - " + b, speed: n => "Vitesse " + n, dps: n => "(" + n + " dégâts par seconde)",
     statsTitle: "Caractéristiques", statsSaved: "Enregistrées par le serveur à la dernière sauvegarde du personnage.",
@@ -178,11 +180,14 @@ async function renderCharacter(name, popup) {
     const source = !piece.icon ? "" : icons.local ? "icons/" + encodeURIComponent(piece.icon) + ".png" : icons.web ? ZAMIMG(piece.icon) : "";
     const face = source ? '<img src="' + esc(source) + '" alt="" data-icon-name="' + esc(piece.icon) + '" data-initials="'
       + esc(label.slice(0, 2)) + '">' : esc(label.slice(0, 2));
-    return '<div class="gear-slot ' + side + '" tabindex="0" data-slot="' + slot + '"><span class="gear-icon q' + piece.quality
-      + (source ? " has-icon" : "") + '">' + face + '</span><span class="gear-text"><span class="gear-name q' + piece.quality + '">'
+    return '<div class="gear-slot ' + side + (piece.enchant ? " enchanted" : "") + '" tabindex="0" data-slot="' + slot + '"><span class="gear-icon q' + piece.quality
+      + (source ? " has-icon" : "") + '">' + face + (piece.enchant ? '<span class="ench-mark" title="' + esc(words.enchantedMark) + '">✦</span>' : "") + '</span><span class="gear-text"><span class="gear-name q' + piece.quality + '">'
       + esc(piece.name) + '</span><span class="meta">' + esc(label) + " · " + piece.itemLevel
       + (piece.origin && piece.origin !== "unknown" ? ' · <span class="origin">' + esc(originWord(piece, words)) + "</span>" : "") + "</span></span></div>";
   };
+  // Enchanted pieces: worn pieces with a permanent enchantment, out of the worn ones (shirt and tabard left out).
+  const worn = data.gear.filter(p => p.slot !== 3 && p.slot !== 18);
+  const enchantedLine = '<span class="sheet-ench">' + esc(words.enchanted(worn.filter(p => p.enchant).length, worn.length)) + "</span>";
   const stats = data.stats.values.length
     ? '<table class="details">' + data.stats.values.map(v => "<tr><th>" + esc(v.name) + "</th><td>"
       + esc(Number.isInteger(v.value) ? num(v.value) : one(v.value)) + "</td></tr>").join("") + "</table>"
@@ -203,7 +208,7 @@ async function renderCharacter(name, popup) {
       + '<h2 class="sheet-name">' + esc(data.name) + (data.bot ? ' <span class="badge">' + esc(words.bot) + "</span>" : "") + "</h2>"
       + '<div class="meta">' + factionDot(data.faction) + esc(words.level) + " " + data.level + " · " + characterLine(data)
       + (data.guild ? " · &lt;" + esc(data.guild) + "&gt;" : "") + " · " + esc(words.hoursPlayed(num(data.hours)))
-      + (data.bot && data.zone ? " · " + esc(data.zone) : "") + "</div></div>"
+      + (data.bot && data.zone ? " · " + esc(data.zone) : "") + "</div>" + '<div class="meta">' + enchantedLine + "</div></div>"
       + '<div class="sheet-ilvl"><b>' + data.itemLevel + "</b><span>" + esc(words.avgItemLevel) + "</span></div>"
       + (popup ? '<a class="btn small" href="#armory/' + esc(encodeURIComponent(data.name)) + '" data-sheet-page>'
         + esc(words.fullPage) + "</a>"

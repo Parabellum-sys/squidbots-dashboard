@@ -925,3 +925,8 @@ details.fold[open] > summary { margin-bottom: 8px; }
 /* Armory: where a piece came from (its maker, for a crafted one) */
 .gear-slot .origin { color: var(--accent); }
 .item-tip .tip-origin { color: var(--accent); margin-top: 4px; }
+/* Armory: enchanted pieces (a star on the icon, a count under the name) */
+.gear-icon { position: relative; }
+.gear-icon .ench-mark { position: absolute; right: 1px; top: -1px; line-height: 1; font-size: 13px; color: #b48cff; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: auto; }
+.gear-slot.enchanted .gear-icon { box-shadow: 0 0 0 1px #b48cff88, 0 0 6px #b48cff66; }
+.sheet-ench { color: #b48cff; }

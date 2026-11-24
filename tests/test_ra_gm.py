@@ -287,6 +287,12 @@ class GearTest(unittest.TestCase):
         self.assertEqual(low["empty"], round(100 * (1 - 115 / 160), 1))
         self.assertEqual((high["from"], high["ilvl"], high["empty"]), (51, 60.0, round(100 * (1 - 60 / 64), 1)))
 
+    def test_enchanted_share_by_band(self):
+        from webapp import gear
+        people = [("0", "10", "60")]
+        items = [("0", "2", "80", "800", "80", "0", "0", "20"), ("0", "3", "20", "300", "20", "0", "0", "10")]
+        self.assertEqual(gear.summarize(people, items)["bands"][0]["ench"], 30.0)
+
     def test_survey_in_the_background_once_an_hour(self):
         from webapp import gear
         here = tempfile.mkdtemp()
