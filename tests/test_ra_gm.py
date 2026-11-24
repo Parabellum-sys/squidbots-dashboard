@@ -325,7 +325,8 @@ class StoreStatisticsTest(unittest.TestCase):
             out.write("Battleground.StoreStatistics.Enable = 0\nBattleground.StoreStatistics.Enable = 1\n")
         realm = realms.Realm("coa", 1, "CoA", {"auth": "a", "characters": "c", "world": "w"}, here, here, [], here, "rndbot",
                              here=here)
-        ctx = type("Ctx", (), {"realm": realm, "file": realm.file, "config_dir": modules})()
+        ctx = type("Ctx", (), {"realm": realm, "file": realm.file, "config_dir": modules,
+                               "coa_log": os.path.join(here, "CoaBots.log")})()
         self.assertEqual(vivant.Vivant(ctx)._store_statistics(), "1")
 
 
