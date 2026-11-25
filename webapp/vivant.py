@@ -62,7 +62,8 @@ class Vivant:
         self.items = {}     # item entry -> (name, quality), read once from item_template
         self.creatures = {}     # creature entry -> name, read once from creature_template (the bosses of the loot card)
         self.dbc = dbc.Tables(dbc_dir) if dbc_dir else None     # Map.dbc: the dungeons' names
-        self.loot = (None, None)    # ((mtime, size) of BotLoot.log, its dungeon and raid finds)
+        self.loot = (None, None)    # ((mtime, size) of BotLoot.log, its finds named)
+        self.journal = LootJournal(ctx.file("vivant-loot.json"))    # the finds kept, read on from where it stopped
         self.hourly = (0.0, None)    # (read at, the hourly lines of CoaBots.log): read again every 5 minutes at most
         self.buys = (None, None)     # (BotLoot.log's size and date, its auction-house buys): read again when it changed
         # The module sends the auction count of the moment: the dashboard keeps the curve (a point per 15 min, 48 h).
@@ -265,7 +266,7 @@ class Vivant:
             return _demo_loot(now) if self.demo else {"log": False}
         key = (stat.st_mtime_ns, stat.st_size)
         if self.loot[0] != key:
-            rows = loot_journal(path) or []
+            rows = self.journal.read(path)
             self._name_creatures(rows)
             for row in rows:
                 if "map" not in row:
@@ -480,37 +481,102 @@ def loot_line(line):
     return row
 
 
-def loot_journal(path, keep=40, span=2 * 1024 * 1024):
-    """BotLoot.log's newest finds, newest first, from its last `span` bytes: up to `keep` of each kind ("where": dungeon,
-    raid, world; a line without " map ..." is the world's, or an older module's). None without the file."""
+LOOT_KEEP = 100     # finds shown by tab and by quality chosen (the user 25/11: "+ 100 lots au lieu de 40")
+LOOT_SPAN = 16 * 1024 * 1024    # what a first reading goes back over: about 3 days of a 3 000-bot realm
+
+
+def loot_tier(row):
+    """The quality step a find is kept under: 4 epic or better, 3 rare, 2 uncommon or less."""
+    return min(max(row["quality"], 2), 4)
+
+
+def keep_loot(rows, new, keep=LOOT_KEEP):
+    """`rows` (newest first) with the finds of `new` (oldest first) before them, `keep` at most for each place and quality
+    step. An epic is rare: kept apart, it stays for a filter "epic" after many newer rares have pushed older finds out.
+    A dungeon's or a raid's uncommon find is left out: the card shows them rare or better only."""
+    kept, out = {}, []
+    for row in list(reversed(new)) + list(rows):
+        if row["where"] != "world" and row["quality"] < 3:
+            continue
+        step = (row["where"], loot_tier(row))
+        if kept.get(step, 0) < keep:
+            kept[step] = kept.get(step, 0) + 1
+            out.append(row)
+    return out
+
+
+def loot_lines(data):
+    """The finds of a piece of BotLoot.log, oldest first ("where": dungeon, raid, world; a line without " map ..." is the
+    world's, or an older module's)."""
+    rows = []
+    for line in data.decode("utf-8", errors="replace").splitlines():
+        row = loot_line(line) if " looted " in line else None
+        if row:
+            row["where"] = row.get("kind") or "world"
+            rows.append(row)
+    return rows
+
+
+def loot_journal(path, keep=LOOT_KEEP, span=LOOT_SPAN):
+    """BotLoot.log's newest finds, newest first, from its last `span` bytes: up to `keep` of each place and quality step.
+    None without the file."""
     try:
         with open(path, "rb") as handle:
             handle.seek(0, os.SEEK_END)
             start = max(0, handle.tell() - span)
             handle.seek(start)
-            lines = handle.read().decode("utf-8", errors="replace").splitlines()
+            data = handle.read()
     except OSError:
         return None
     if start:
-        lines = lines[1:]
-    rows, kept = [], {"dungeon": 0, "raid": 0, "world": 0}
-    for line in reversed(lines):
-        row = loot_line(line)
-        if not row:
-            continue
-        row["where"] = row.get("kind") or "world"
-        if kept[row["where"]] < keep:
-            kept[row["where"]] += 1
-            rows.append(row)
-            if all(n >= keep for n in kept.values()):
-                break
-    return rows
+        data = data[data.find(b"\n") + 1:]
+    return keep_loot([], loot_lines(data), keep)
 
 
-def dungeon_loot(path, keep=40, span=2 * 1024 * 1024):
+def dungeon_loot(path, keep=LOOT_KEEP, span=LOOT_SPAN):
     """The last `keep` dungeon and raid finds only (the lines with " map ..."), newest first; None without the file."""
     rows = loot_journal(path, keep, span)
     return None if rows is None else [r for r in rows if "map" in r][:keep]
+
+
+class LootJournal:
+    """BotLoot.log read on from where it stopped, its finds kept on disk (`store`): a restart of the dashboard keeps the
+    epics found days ago, and a reading costs only what the realm wrote since. A shorter file is a new one, read from its start."""
+
+    def __init__(self, store, keep=LOOT_KEEP, span=LOOT_SPAN):
+        self.store, self.keep, self.span = store, keep, span
+        try:
+            saved = json.load(open(store, encoding="utf-8"))
+            self.at, self.rows = int(saved["at"]), list(saved["rows"])
+        except (OSError, ValueError, KeyError, TypeError):
+            self.at, self.rows = None, []
+
+    def read(self, path):
+        try:
+            with open(path, "rb") as handle:
+                size = handle.seek(0, os.SEEK_END)
+                first = self.at is None     # nothing kept yet: the last `span` bytes, from a whole line
+                start = max(0, size - self.span) if first else self.at if self.at <= size else 0
+                handle.seek(start)
+                data = handle.read(size - start)
+        except OSError:
+            return self.rows
+        if first and start:
+            cut = data.find(b"\n") + 1
+            data, start = data[cut:], start + cut
+        end = data.rfind(b"\n") + 1     # a line still being written waits for the next reading
+        self.at = start + end
+        new = loot_lines(data[:end])
+        if new:
+            self.rows = keep_loot(self.rows, new, self.keep)
+        try:
+            tmp = self.store + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as handle:
+                json.dump({"at": self.at, "rows": self.rows}, handle, separators=(",", ":"))
+            os.replace(tmp, self.store)
+        except OSError:
+            pass
+        return self.rows
 
 
 # Hourly lines of CoaBots.log (logger playerbots.coa), newest wins:

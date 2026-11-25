@@ -239,9 +239,9 @@ class DungeonLootTest(unittest.TestCase):
         self.assertEqual([r["bot"] for r in rows], ["Mirela", "Torgan", "Grimhold"])
         self.assertEqual((rows[1]["map"], rows[1]["kind"], rows[1]["boss"], rows[1]["ilvl"]), (209, "dungeon", 8127, 48))
         self.assertEqual(rows[0]["boss"], 0)
-        self.assertEqual(len(vivant.dungeon_loot(self.journal(self.LINES * 20))), 40)      # the 40 newest
+        self.assertEqual(len(vivant.dungeon_loot(self.journal(self.LINES * 60))), 100)     # the 100 newest
         uncommon = "2026-11-24 10:04:00 Torgan (class 1 level 45) looted Troll Protector (9629) quality 2 ilvl 47 x1 map 209 dungeon boss 7273"
-        self.assertEqual(vivant.dungeon_loot(self.journal([uncommon]))[0]["quality"], 2)   # every quality of the journal
+        self.assertEqual(vivant.dungeon_loot(self.journal([uncommon])), [])      # the card shows them rare or better only
 
     def test_one_journal_every_kind(self):
         from webapp import vivant
@@ -249,8 +249,35 @@ class DungeonLootTest(unittest.TestCase):
         self.assertEqual([(r["bot"], r["where"]) for r in rows],
                          [("Mirela", "dungeon"), ("Torgan", "dungeon"), ("Ilyssa", "world"), ("Grimhold", "raid")])
         many = vivant.loot_journal(self.journal(self.LINES * 50), keep=40)
-        self.assertEqual(sorted({r["where"]: sum(1 for x in many if x["where"] == r["where"]) for r in many}.items()),
-                         [("dungeon", 40), ("raid", 40), ("world", 40)])
+        steps = {}
+        for r in many:
+            steps[(r["where"], vivant.loot_tier(r))] = steps.get((r["where"], vivant.loot_tier(r)), 0) + 1
+        self.assertEqual(steps, {("dungeon", 3): 40, ("dungeon", 4): 40, ("raid", 4): 40, ("world", 3): 40})
+
+    def test_an_old_epic_outlives_newer_rares(self):
+        from webapp import vivant
+        epic = "2026-11-20 10:00:00 Torgan (class 1 level 45) looted Sul'thraze the Lasher (9372) quality 4 ilvl 48 x1 map 209 dungeon boss 8127"
+        rare = "2026-11-24 10:03:00 Mirela (class 11 level 60) looted Lockbox (16882) quality 3 ilvl 55 x1 map 229 dungeon boss 0"
+        rows = vivant.loot_journal(self.journal([epic] + [rare] * 300))
+        self.assertEqual(len(rows), 101)
+        self.assertEqual(rows[-1]["item"], "Sul'thraze the Lasher")
+
+    def test_journal_read_on_and_kept(self):
+        from webapp import vivant
+        here = tempfile.mkdtemp()
+        log, store = os.path.join(here, "BotLoot.log"), os.path.join(here, "vivant-loot.json")
+        with open(log, "w", encoding="utf-8") as out:
+            out.write(self.LINES[0] + "\n" + self.LINES[1][:30])        # the last line is still being written
+        journal = vivant.LootJournal(store)
+        self.assertEqual([r["bot"] for r in journal.read(log)], ["Grimhold"])
+        with open(log, "a", encoding="utf-8") as out:
+            out.write(self.LINES[1][30:] + "\n")
+        again = vivant.LootJournal(store)          # a restart of the dashboard: the kept finds, read on from where it stopped
+        self.assertEqual([r["bot"] for r in again.read(log)], ["Ilyssa", "Grimhold"])
+        self.assertEqual([r["bot"] for r in again.read(log)], ["Ilyssa", "Grimhold"])     # nothing new: nothing twice
+        with open(log, "w", encoding="utf-8") as out:
+            out.write(self.LINES[2] + "\n")         # a new, shorter file: read from its start
+        self.assertEqual([r["bot"] for r in again.read(log)], ["Torgan", "Ilyssa", "Grimhold"])
 
     def test_old_format_and_no_journal(self):
         from webapp import vivant

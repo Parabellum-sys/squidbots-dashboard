@@ -7,7 +7,7 @@ const VIVANT_WORDS = {
   en: {
     tabs: { population: "Population", monde: "World life", economy: "Economy", equipment: "Equipment", groups: "Groups & dungeons", loot: "General loot", health: "Health & journal" },
     journal: "Journal", details: "Details", settingsLike: "Souls and surnames (settings of the realm)",
-    lootAll: "All", lootWhere: { dungeon: "Dungeons", raid: "Raids", world: "World" }, lootMin: { 3: "Rare and better", 2: "Uncommon and better" },
+    lootAll: "All", lootWhere: { dungeon: "Dungeons", raid: "Raids", world: "World" }, lootMin: { 4: "Epic and better", 3: "Rare and better", 2: "Uncommon and better" },
     lootWorld: "world", spreadOnStats: "The spread by level is on the Stats page.",
     capitalsTitle: "Capitals, last hour", capFloor: "Freed from the floor", capStill: "Standing still, moved", capCapped: "Over the hour's cap",
     capNoArrival: "No checked arrival", capZones: "Found in capitals", capOff: "City unstick is off: counted, not moved.", capNone: "No city squares line in CoaBots.log yet (once an hour).",
@@ -99,7 +99,7 @@ const VIVANT_WORDS = {
   fr: {
     tabs: { population: "Population", monde: "Vie du monde", economy: "Économie", equipment: "Équipement", groups: "Groupes et donjons", loot: "Butin général", health: "Santé et journal" },
     journal: "Journal", details: "Détails", settingsLike: "Âmes et noms de famille (réglages du royaume)",
-    lootAll: "Tout", lootWhere: { dungeon: "Donjons", raid: "Raids", world: "Monde" }, lootMin: { 3: "Rare et mieux", 2: "Inhabituel et mieux" },
+    lootAll: "Tout", lootWhere: { dungeon: "Donjons", raid: "Raids", world: "Monde" }, lootMin: { 4: "Épique et mieux", 3: "Rare et mieux", 2: "Inhabituel et mieux" },
     lootWorld: "monde", spreadOnStats: "La répartition par niveau est sur la page Stats.",
     capitalsTitle: "Capitales, dernière heure", capFloor: "Sortis du sol", capStill: "Immobiles, déplacés", capCapped: "Au-delà du plafond de l’heure",
     capNoArrival: "Arrivée non vérifiée", capZones: "Trouvés en capitale", capOff: "Le déblocage en ville est coupé : compté, pas déplacé.", capNone: "Pas encore de ligne city squares dans CoaBots.log (une par heure).",
@@ -722,16 +722,18 @@ function vivantLoot(body, w) {
 }
 
 // One loot card (BotLoot.log): where (dungeon, raid, world) and how good. Dungeons and raids show rare and epic only
-// (the user: "Non, bleu et épique"); the quality choice applies to the world's finds.
+// (the user: "Non, bleu et épique"); the quality choice applies to the world's finds, and "epic" to every place. The server
+// keeps 100 finds for each place and quality step (vivant.py keep_loot), so an epic filter is not cut to the 100 newest finds.
 let LOOT_WHERE = "", LOOT_MIN = 3;
+const LOOT_SHOWN = 100;
 function lootCard(w, loot) {
   if (!loot) return "";
   const classes = (typeof LAST !== "undefined" && LAST && LAST.classNames) || {};
-  const all = (loot.rows || []).filter(r => r.quality >= (r.where === "dungeon" || r.where === "raid" ? 3 : LOOT_MIN));
-  const shown = all.filter(r => !LOOT_WHERE || r.where === LOOT_WHERE).slice(0, 40);
+  const all = (loot.rows || []).filter(r => r.quality >= (r.where === "dungeon" || r.where === "raid" ? Math.max(3, LOOT_MIN) : LOOT_MIN));
+  const shown = all.filter(r => !LOOT_WHERE || r.where === LOOT_WHERE).slice(0, LOOT_SHOWN);
   const pills = '<div class="tabs" role="tablist">' + ["", "dungeon", "raid", "world"].map(k => '<button type="button" data-lwhere="' + k + '" aria-selected="' +
-    (k === LOOT_WHERE) + '">' + esc(k ? w.lootWhere[k] : w.lootAll) + (k ? " · " + all.filter(r => r.where === k).length : "") + "</button>").join("") +
-    ' <select data-lmin aria-label="quality">' + [3, 2].map(q => '<option value="' + q + '"' + (q === LOOT_MIN ? " selected" : "") + ">" + esc(w.lootMin[q]) + "</option>").join("") +
+    (k === LOOT_WHERE) + '">' + esc(k ? w.lootWhere[k] : w.lootAll) + (k ? " · " + Math.min(LOOT_SHOWN, all.filter(r => r.where === k).length) : "") + "</button>").join("") +
+    ' <select data-lmin aria-label="quality">' + [4, 3, 2].map(q => '<option value="' + q + '"' + (q === LOOT_MIN ? " selected" : "") + ">" + esc(w.lootMin[q]) + "</option>").join("") +
     "</select></div>";
   const rows = shown.map(r => "<tr><td>" + qualityName(r.item, r.quality) + (r.count > 1 ? " x" + r.count : "") +
     '<div class="meta">ilvl ' + r.ilvl + "</div></td><td>" + esc(r.bot) + '<div class="meta">' + esc(w.lootLevel(classes[r.cls] || "#" + r.cls, r.level)) +
