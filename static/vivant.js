@@ -20,7 +20,7 @@ const VIVANT_WORDS = {
       feed: "Rare formulas learned", feedHelp: "Formulas no trainer teaches: found in bags, bought, or the daily draw. The 20 newest.",
       feedWait: "The formulas learned come with CoA Bots 3.3.1 (CoA Economy's formula journal).", feedNone: "No rare formula learned yet.",
       how: { bags: "from its bags", drawn: "daily draw", auction: "Auction House (AH)", vendor: "vendor", need: "need roll" },
-      formulas: n => n + " formulas no trainer teaches", wait: "Waiting for the first reading of the realm's enchanters.", error: "The enchanters could not be read" },
+      formulas: n => n + " formulas no trainer teaches", feedMin: { 0: "Every quality", 3: "Blue and better" }, wait: "Waiting for the first reading of the realm's enchanters.", error: "The enchanters could not be read" },
     enchTitle: "Enchanters, last hour", enchOnline: "Online", enchTries: "Tries", enchPut: "Enchantments put on", enchDe: "Items disenchanted",
     enchWhy: "Nothing put on", enchNone: "No enchanters line in CoaBots.log yet (once an hour).",
     enchReasons: { noRecipe: "no recipe", noRod: "no rod", noReagent: "no reagent", noGold: "no gold", noGain: "no gain" },
@@ -118,7 +118,7 @@ const VIVANT_WORDS = {
       feed: "Formules rares apprises", feedHelp: "Les formules qu’aucun entraîneur n’enseigne : trouvées dans les sacs, achetées ou tirées au sort chaque jour. Les 20 dernières.",
       feedWait: "Les formules apprises arrivent avec CoA Bots 3.3.1 (journal des formules de CoA Economy).", feedNone: "Aucune formule rare apprise pour l’instant.",
       how: { bags: "de ses sacs", drawn: "tirage du jour", auction: "Hôtel des ventes (HV)", vendor: "vendeur", need: "jet de besoin" },
-      formulas: n => n + " formules qu’aucun entraîneur n’enseigne", wait: "En attente de la première lecture des enchanteurs du royaume.", error: "Les enchanteurs n’ont pas pu être lus" },
+      formulas: n => n + " formules qu’aucun entraîneur n’enseigne", feedMin: { 0: "Toutes qualités", 3: "Bleu et mieux" }, wait: "En attente de la première lecture des enchanteurs du royaume.", error: "Les enchanteurs n’ont pas pu être lus" },
     enchTitle: "Enchanteurs, dernière heure", enchOnline: "En ligne", enchTries: "Essais", enchPut: "Enchantements posés", enchDe: "Objets désenchantés",
     enchWhy: "Rien posé", enchNone: "Pas encore de ligne enchanters dans CoaBots.log (une par heure).",
     enchReasons: { noRecipe: "pas de recette", noRod: "pas de bâtonnet", noReagent: "pas de composant", noGold: "pas d’or", noGain: "pas de gain" },
@@ -719,6 +719,13 @@ function buysCard(w) {
 
 // Enchanters (CoA Bots 3.3.1, the user 25/11: "pouvoir follow même les top enchanteur du serveur horde/ally, les recettes rares
 // apprises"): the ranking by faction and the rare formulas learned (webapp/enchanters.py), then the hourly line below.
+// The feed's quality choice: every formula beyond the trainers (CoA Economy's "rare"), or blue and better (the Pilot 25/11).
+let ENCH_MIN = 0;
+document.addEventListener("change", event => {
+  if (!event.target.matches("[data-enchmin]")) return;
+  ENCH_MIN = Number(event.target.value);
+  renderVivant();
+});
 // Whole gold pieces: a ranking reads "853 g", not "853 g 12 s 40 c" on two lines.
 const goldOnly = c => c == null ? "–" : c < 10000 ? coins(c) : '<span class="coin g">' + num(Math.round(c / 10000)) + "</span>";
 function vivantEnchanters(body, w) {
@@ -735,12 +742,14 @@ function vivantEnchanters(body, w) {
         '</th><th class="r">' + esc(e.fees) + '</th><th class="r">' + esc(e.rare) + "</th></tr></thead><tbody>" + rows + "</tbody></table></div>"
         : '<p class="empty">' + esc(e.none) + "</p>") + "</section>";
   };
-  const feed = (d.feed || []).map(f => '<tr><td class="meta">' + esc(ago(f.at)) + "</td><td>" + factionDot(f.faction) + who(f.name) + "</td><td>" +
+  const feed = ((ENCH_MIN ? d.feedBlue : d.feed) || []).map(f => '<tr><td class="meta">' + esc(ago(f.at)) + "</td><td>" + factionDot(f.faction) + who(f.name) + "</td><td>" +
     qualityName(f.formula, f.quality) + '</td><td class="meta">' + esc(e.how[f.how] || f.how) + (f.price ? " · " + goldOnly(f.price) : "") + "</td></tr>").join("");
   body.innerHTML = topicError(d) + (d.error ? '<div class="banner">' + esc(e.error) + "</div>" : "") +
     (d.orders ? "" : '<p class="meta">' + esc(e.ordersWait) + "</p>") +
     '<div class="grid two">' + side("horde") + side("alliance") + "</div>" +
     '<section class="card"><h2>' + esc(e.feed) + ' <span class="sub">' + esc(e.formulas(num(d.formulas || 0))) + '</span></h2><p class="meta">' + esc(e.feedHelp) + "</p>" +
+    (d.journal ? '<div class="tabs"><select data-enchmin aria-label="quality">' + [0, 3].map(q => '<option value="' + q + '"' + (q === ENCH_MIN ? " selected" : "") + ">" +
+      esc(e.feedMin[q]) + "</option>").join("") + "</select></div>" : "") +
     (feed ? '<div class="scroll"><table><tbody>' + feed + "</tbody></table></div>" : '<p class="empty">' + esc(d.journal ? e.feedNone : e.feedWait) + "</p>") + "</section>" +
     enchantersCard(w);
 }

@@ -18,7 +18,8 @@ ENCHANTING = 333
 EVERY = 600                 # seconds between two readings of the ranking
 TOP = 10                    # enchanters shown by faction
 FEED = 20                   # rare formulas shown in the feed
-RARE = 0                    # "rare" = beyond the trainers, CoA Economy's word (every quality); 3 would keep blue and epic only
+RARE = 0                    # "rare" = beyond the trainers, CoA Economy's word (every quality)
+BLUE = 3                    # the feed's "Blue and better" choice: its own 20 newest, not a cut of the 20 newest of all
 ALLIANCE = {1, 3, 4, 7, 11}
 LEARN_SPELL = 483           # the "Learning" spell of a recipe: the recipe's second spell is the one taught
 ORDER_TABLE = "coa_enchant_order"       # id, enchanter, customer, team, item, entry, enchant, price, fee (copper), at: 30 days
@@ -145,9 +146,10 @@ class Enchanters:
             out[side] = mine[:TOP]
         if out["journal"]:
             out["feed"] = self._feed(rare)
+            out["feedBlue"] = self._feed(rare, least=BLUE)
         return out
 
-    def _feed(self, rare, keep=FEED):
+    def _feed(self, rare, keep=FEED, least=RARE):
         """The newest rare formulas learned (CoA Economy's journal), newest first."""
         db = self.ctx.db
         try:
@@ -156,7 +158,7 @@ class Enchanters:
                 "FROM {characters}.{table} f JOIN {characters}.characters c ON c.guid = f.owner "
                 "JOIN {auth}.account a ON a.id = c.account LEFT JOIN {world}.item_template it ON it.entry = f.recipe "
                 "WHERE f.skill = {skill} AND f.quality >= {rare} ORDER BY f.id DESC LIMIT {keep}".format(
-                    table=FORMULA_TABLE, skill=ENCHANTING, rare=RARE, keep=int(keep), bots=getattr(self.ctx, "bot_like", "RNDBOT%"), **db))
+                    table=FORMULA_TABLE, skill=ENCHANTING, rare=int(least), keep=int(keep), bots=getattr(self.ctx, "bot_like", "RNDBOT%"), **db))
         except Exception:  # noqa: BLE001  another shape: the feed waits for the schema
             return []
         feed = []
@@ -219,4 +221,5 @@ def demo(now):
             ("Marwen", "alliance", "Formula: Enchant Weapon - Lifestealing", 3, "drawn", 0)]
     out["feed"] = [{"at": int(now - 1800 * (i + 1)), "name": n, "faction": f, "formula": formula, "quality": q, "how": how, "price": price, "bot": True}
                    for i, (n, f, formula, q, how, price) in enumerate(feed)]
+    out["feedBlue"] = [f for f in out["feed"] if f["quality"] >= BLUE]
     return out

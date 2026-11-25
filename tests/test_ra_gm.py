@@ -353,6 +353,8 @@ class EnchantersTest(unittest.TestCase):
         self.assertEqual(got["feed"], [{"at": 1795600000, "name": "Elyn", "faction": "alliance", "formula": "Formula: Crusader",
                                         "quality": 3, "how": "auction", "price": 125000, "bot": False}])
         self.assertIn("LEFT JOIN w.item_template it ON it.entry = f.recipe", [q for q in asked if "coa_formula_event f" in q][0])
+        self.assertEqual(["f.quality >= 0" in q or "f.quality >= 3" in q for q in asked if "coa_formula_event f" in q], [True, True])
+        self.assertIn("f.quality >= 3", [q for q in asked if "coa_formula_event f" in q][1])
 
     def test_ranking_from_the_stats_table(self):
         from webapp import enchanters
