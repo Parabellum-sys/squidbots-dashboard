@@ -157,8 +157,8 @@ class Armory:
 
     def _origins(self, guid):
         """{slot: (source, detail)} from characters.coa_item_origin (CoA Bots 3.3: item = item_instance.guid,
-        source = loot|dungeon|quest|vendor|auction|start|dungeonsim (3.3.1: dungeon = a real dungeon or raid, loot = the open
-        world; also craft|selfcraft), detail = the creature, vendor or map), {} without it."""
+        source = loot|dungeon|raid|quest|vendor|auction|start|dungeonsim (3.3.1: loot = the open world; also craft|selfcraft|
+        mail|trade|guildbank|invasion), detail = the creature, vendor or map), {} without it."""
         if not self._has("coa_item_origin"):
             return {}
         try:
