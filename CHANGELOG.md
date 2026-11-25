@@ -14,8 +14,8 @@
 - **Activities**: what the bots do is grouped into 6 families; the 14 detailed activities stay one click away.
 - **Armory**: enchanted pieces carry a mark on their slot and the enchantment's name in the tooltip, and each sheet
   says how many of its pieces are enchanted.
-- **Armory, where each piece came from**: looted, quest reward, bought from a vendor or at the auction
-  house, simulated dungeon loot or starting gear, instead of "Origin unknown". CoA Bots 3.3 notes it when a green or
+- **Armory, where each piece came from**: looted, bought from a vendor or at the Auction House (AH),
+  simulated dungeon loot or starting gear, instead of "Origin unknown". CoA Bots 3.3 notes it when a green or
   better piece is put on, so pieces worn before the update stay unknown until they are replaced.
 - **Groups & dungeons, by level band**: finished dungeon runs, real and simulated, counted by the group's average level.
 - **Bots page**: an item level column; name, level, item level and zone sort from their column heads, and a second
