@@ -10,7 +10,8 @@
 - **Armory**: a piece the character made itself reads « Self-craft » there too.
 - **General loot**: 100 finds per tab instead of 40, and an "Epic and better" choice. The dashboard keeps its finds
   across restarts and keeps epics apart, so an epic from days ago is still there behind hundreds of newer rare finds.
-- **Armory**: a simulated dungeon's loot now reads "Dungeon loot", like any other dungeon loot.
+- **Armory**: a piece looted in a dungeon or a raid reads "Dungeon loot", whether the run was real or simulated (real runs: CoA Bots
+  3.3.1 tells them apart from the open world, where a piece still reads "Looted").
 
 ## 3.3.0 (for CoA Bots 3.3)
 
