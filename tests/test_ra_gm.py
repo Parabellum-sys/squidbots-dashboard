@@ -299,6 +299,20 @@ class GearTest(unittest.TestCase):
         kept = g._keep({"at": 1000, "bands": [], "bgToday": 7, "maxLevel": 40})
         self.assertEqual({k: kept["days"][0].get(k) for k in ("bg", "maxLevel", "gold", "p50")}, {"bg": 7, "maxLevel": 40, "gold": 5, "p50": None})
 
+    def test_gold_one_value_a_day_for_90_days(self):
+        from webapp import gear
+        gold = {"days": [], "money": {}}
+        gold = gear.keep_gold(gold, "2026-11-01", {"1": 100, "2": 50})
+        gold = gear.keep_gold(gold, "2026-11-01", {"1": 120})          # same day: replaced, 2 not seen this time
+        self.assertEqual(gold, {"days": ["2026-11-01"], "money": {"1": [120]}})
+        gold = gear.keep_gold(gold, "2026-11-02", {"3": 7})
+        self.assertEqual(gold["money"], {"1": [120, None], "3": [None, 7]})
+        for day in range(3, 95):
+            gold = gear.keep_gold(gold, "2026-12-%03d" % day, {"3": day})
+        self.assertEqual(len(gold["days"]), gear.KEEP_DAYS)
+        self.assertNotIn("1", gold["money"])                            # gone with its last kept day
+        self.assertEqual(gold["money"]["3"][-1], 94)
+
     def test_enchanted_share_by_band(self):
         from webapp import gear
         people = [("0", "10", "60")]
@@ -327,7 +341,11 @@ class GearTest(unittest.TestCase):
             time.sleep(0.05)
         got = survey.get()
         self.assertIsNone(got["error"])
-        self.assertEqual((got["bands"][0]["ilvl"], len(got["days"]), len(asked)), (10.0, 1, 5))
+        self.assertEqual((got["bands"][0]["ilvl"], len(got["days"]), len(asked)), (10.0, 1, 6))
+        # the gold query's rows (guid, money): the fake answers ("0", "2", ...), so character 0 has 2 copper today
+        self.assertEqual([v for _, v in survey.gold_of(0)], [2])
+        self.assertTrue(os.path.exists(realm.file("vivant-gold.json")))
+        self.assertNotIn("money", survey.last)
         self.assertEqual((got["maxLevel"], got["bgToday"]), (39, None))
         self.assertTrue(got["maxSince"])
         self.assertTrue(os.path.exists(realm.file("vivant-gear.json")))
@@ -434,11 +452,67 @@ class ItemOriginTest(unittest.TestCase):
                 return [(exists["v"],)]
             return [("4", "loot", "1234"), ("15", "quest", "0")]
         sheet = armory.Armory.__new__(armory.Armory)
-        sheet.query, sheet.chars, sheet.origin_table = query, "c", (0.0, False)
+        sheet.query, sheet.chars, sheet.tables = query, "c", {}
         self.assertEqual(sheet._origins(7), {})
         self.assertEqual(len(asked), 1)
-        exists["v"], sheet.origin_table = "1", (0.0, False)
+        exists["v"], sheet.tables = "1", {}
         self.assertEqual(sheet._origins(7), {4: ("loot", 1234), 15: ("quest", 0)})
+
+
+class ItemEventTest(unittest.TestCase):
+    """The sheet's latest changes: coa_item_event (3.3.1), else coa_item_origin (3.3), else no block."""
+    def sheet(self, tables, rows):
+        from webapp import armory
+        asked = []
+
+        def query(sql):
+            asked.append(sql)
+            if "information_schema" in sql:
+                return [("1" if any(t.encode().hex() in sql for t in tables) else "0",)]
+            return rows
+        sheet = armory.Armory.__new__(armory.Armory)
+        sheet.query, sheet.chars, sheet.world, sheet.tables = query, "c", "w", {}
+        sheet.dbc = type("Dbc", (), {"text": lambda self, table, row, col: "Crusader" if row == 1900 else ""})()
+        return sheet, asked
+
+    def test_event_table_first(self):
+        sheet, asked = self.sheet(["coa_item_event", "coa_item_origin"],
+                                  [("1795600000", "enchant", "12345", "", "1900", "Sword", "3"),
+                                   ("1795590000", "equip", "12345", "craft", "0", "Sword", "3")])
+        got = sheet._events(7)
+        self.assertEqual(got["from"], "event")
+        self.assertEqual(got["rows"][0], {"at": 1795600000, "kind": "enchant", "entry": 12345, "name": "Sword", "quality": 3,
+                                          "source": "", "enchant": "Crusader"})
+        self.assertEqual(got["rows"][1]["source"], "craft")
+        self.assertIn("coa_item_event", asked[-1])
+        self.assertIn("ORDER BY e.id DESC LIMIT 10", asked[-1])
+        self.assertIn("LEFT JOIN c.coa_item_origin o ON o.item = e.item", asked[-1])
+
+    def test_regear_line(self):
+        sheet, _ = self.sheet(["coa_item_event"], [("1795590000", "regear", "0", "autogear", "14", "", "0")])
+        row = sheet._events(7)["rows"][0]
+        self.assertEqual((row["kind"], row["count"], row["name"], row["source"]), ("regear", 14, "", "autogear"))
+
+    def test_event_table_without_origin_table(self):
+        sheet, asked = self.sheet(["coa_item_event"], [("1795590000", "equip", "4", "", "0", "Ring", "2")])
+        self.assertEqual(sheet._events(7)["rows"][0]["source"], "")
+        self.assertNotIn("coa_item_origin o", asked[-1])
+
+    def test_origin_table_when_no_event_table(self):
+        sheet, asked = self.sheet(["coa_item_origin"], [("1795590000", "equip", "4", "loot", "598", "", "2")])
+        got = sheet._events(7)
+        self.assertEqual((got["from"], got["rows"][0]["name"], got["rows"][0]["source"]), ("origin", "Item 4", "loot"))
+        self.assertIn("coa_item_origin", asked[-1])
+
+    def test_no_block_on_an_older_server(self):
+        sheet, asked = self.sheet([], [])
+        self.assertIsNone(sheet._events(7))
+        self.assertTrue(all("information_schema" in sql for sql in asked))
+
+    def test_no_block_when_the_table_has_another_shape(self):
+        sheet, _ = self.sheet(["coa_item_event"], [])
+        sheet.query = lambda sql: [("1",)] if "information_schema" in sql else (_ for _ in ()).throw(RuntimeError("Unknown column"))
+        self.assertIsNone(sheet._events(7))
 
 
 class UnattendedSurveyTest(unittest.TestCase):

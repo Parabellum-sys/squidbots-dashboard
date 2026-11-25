@@ -127,7 +127,7 @@ def _enchant_ids(text):
 
 class Armory:
     def __init__(self, query, databases, names, dbc_dir, icons_dir, client_dir, web_icons=True, search_client=True,
-                 bot_accounts=BOT_ACCOUNTS):
+                 bot_accounts=BOT_ACCOUNTS, gold=None):
         """`query(sql)` returns rows of strings (squidbots.py's mysql()). `names()` returns
         (classes, specs, zones): the dashboard's own lookup tables."""
         self.query, self.names = query, names
@@ -135,23 +135,30 @@ class Armory:
         self.chars, self.auth, self.world = databases["characters"], databases["auth"], databases["world"]
         self.dbc = Tables(dbc_dir)
         self.icons = Icons(icons_dir, client_dir, self.dbc, web=web_icons, search=search_client)
-        self.origin_table = (0.0, False)    # (checked at, whether characters.coa_item_origin exists): checked every 10 min
+        self.tables = {}                    # {table: (checked at, whether it exists)}: CoA Bots' own tables, checked every 10 min
+        self.gold = gold                    # gold(guid) -> [[day, copper], ...]: the daily survey's values (Gear.gold_of)
 
     def rows(self, sql, args=()):
         return self.query(build(sql, args))
 
-    def _origins(self, guid):
-        """{slot: (source, detail)} from characters.coa_item_origin (CoA Bots 3.2.3, planned: item = item_instance.guid,
-        source = loot|quest|vendor|auction|trade|start, detail = the creature, quest or vendor entry), {} without it."""
+    def _has(self, table):
+        """Whether characters.<table> exists, asked of information_schema at most every 10 minutes."""
         now = time.time()
-        if now - self.origin_table[0] > 600:
+        at, found = self.tables.get(table, (0.0, False))
+        if now - at > 600:
             try:
-                found = self.rows("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = %s "
-                                  "AND table_name = 'coa_item_origin'", (self.chars,))
-                self.origin_table = (now, bool(found and _int(found[0][0])))
+                rows = self.rows("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = %s "
+                                 "AND table_name = %s", (self.chars, table))
+                found = bool(rows and _int(rows[0][0]))
             except Exception:  # noqa: BLE001
-                self.origin_table = (now, False)
-        if not self.origin_table[1]:
+                found = False
+            self.tables[table] = (now, found)
+        return found
+
+    def _origins(self, guid):
+        """{slot: (source, detail)} from characters.coa_item_origin (CoA Bots 3.3: item = item_instance.guid,
+        source = loot|quest|vendor|auction|start|dungeonsim, detail = the creature, vendor or map), {} without it."""
+        if not self._has("coa_item_origin"):
             return {}
         try:
             rows = self.rows("SELECT ci.slot, o.source, o.detail FROM {c}.character_inventory ci "
@@ -160,6 +167,42 @@ class Armory:
         except Exception:  # noqa: BLE001  a table of another shape: the sheet shows what it knew before
             return {}
         return {_int(r[0]): (_null(r[1]) or "", _int(r[2])) for r in rows}
+
+    def _events(self, guid, keep=10):
+        """The character's last `keep` equipment events, newest first, or None on a server that keeps none.
+        CoA Bots 3.3.1: characters.coa_item_event, one row per piece put on or enchantment changed (kind equip|enchant;
+        an equip's source as coa_item_origin's, craft and selfcraft included; an enchant's detail = the enchantment;
+        kind regear, source autogear: one auto-gear pass of a bot, detail = how many pieces it changed). CoA Bots 3.3 has only
+        coa_item_origin: when each piece still owned was first put on ("from": "origin"), a shorter story."""
+        if self._has("coa_item_event"):
+            # D:/CoA-Commun/tmp/coa_item_event-schema.md (Monde, 25/11): newest by id; an equip with source '' takes the
+            # piece's coa_item_origin source.
+            origin = self._has("coa_item_origin")
+            sql, kind = ("SELECT e.at, e.kind, e.entry, " + ("IF(e.source = '', IFNULL(o.source, ''), e.source)" if origin else "e.source")
+                         + ", e.detail, IFNULL(it.name, ''), IFNULL(it.Quality, 0) "
+                         "FROM {c}.coa_item_event e LEFT JOIN {w}.item_template it ON it.entry = e.entry "
+                         + ("LEFT JOIN {c}.coa_item_origin o ON o.item = e.item " if origin else "")
+                         + "WHERE e.owner = %s ORDER BY e.id DESC LIMIT %s"), "event"
+        elif self._has("coa_item_origin"):
+            sql, kind = ("SELECT o.at, 'equip', o.entry, o.source, o.detail, IFNULL(it.name, ''), IFNULL(it.Quality, 0) "
+                         "FROM {c}.coa_item_origin o LEFT JOIN {w}.item_template it ON it.entry = o.entry "
+                         "WHERE o.owner = %s ORDER BY o.at DESC LIMIT %s"), "origin"
+        else:
+            return None
+        try:
+            rows = self.rows(sql.format(c=self.chars, w=self.world), (guid, keep))
+        except Exception:  # noqa: BLE001  a table of another shape: no block rather than a broken sheet
+            return None
+        out = []
+        for at, what, entry, source, detail, name, quality in rows:
+            event = {"at": _int(at), "kind": _null(what) or "", "entry": _int(entry), "name": _null(name) or "Item %d" % _int(entry),
+                     "quality": _int(quality), "source": _null(source) or ""}
+            if event["kind"] == "regear":          # one auto-gear pass of a bot: item 0, entry 0, detail = pieces changed
+                event.update(name="", count=_int(detail))
+            elif event["kind"] == "enchant" and _int(detail):
+                event["enchant"] = self.dbc.text("SpellItemEnchantment", _int(detail), 14) or "Enchantment #%d" % _int(detail)
+            out.append(event)
+        return {"from": kind, "rows": out}
 
     def status(self):
         """What the page can show besides the database: names from the DBC files, where icons come from."""
@@ -223,12 +266,19 @@ class Armory:
         name = game_case(name)
         if not NAME_RE.match(name):
             raise BadRequest("A character name is letters, with one space at most.")
-        found = self.rows("SELECT c.guid, " + CHARACTER_COLUMNS + "%s " + self._joins() + "WHERE c.name = %s",
+        found = self.rows("SELECT c.guid, c.money, " + CHARACTER_COLUMNS + "%s " + self._joins() + "WHERE c.name = %s",
                           (self.bot_accounts, name))
         if not found:
             raise NotFound("No character by that name.")
         guid = _int(found[0][0])
-        sheet = self._character(found[0][1:])
+        sheet = self._character(found[0][2:])
+        # Gold: as of the character's last save (a few minutes behind for one online), and one value a day since the
+        # dashboard has been surveying (the Gear survey, 90 days).
+        sheet["money"] = _int(found[0][1])
+        try:
+            sheet["moneyDays"] = self.gold(guid) if self.gold else []
+        except Exception:  # noqa: BLE001
+            sheet["moneyDays"] = []
         dbc = self.dbc
         inventory = self.rows(
             "SELECT ci.slot, ii.itemEntry, ii.enchantments, ii.randomPropertyId, " + ITEM_COLUMNS + ", "
@@ -338,6 +388,9 @@ class Armory:
             "latest": [{"id": _int(a), "name": dbc.text("Achievement", _int(a), 4) or "Achievement #%d" % _int(a),
                         "at": _int(d)} for a, d in earned[:8]],
         }
+        events = self._events(guid)
+        if events is not None:
+            sheet["events"] = events
         sheet["names"] = with_skill_names and with_achievements
         sheet["icons"] = self._icon_sources()
         return sheet

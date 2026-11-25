@@ -16,7 +16,7 @@ const ARMORY_WORDS = {
     backToSearch: "← Search the armory", copyLink: "Copy link", linkCopied: "Link copied",
     avgItemLevel: "Average item level", empty: "Empty", itemLevel: n => "Item level " + n,
     origin: { self: "Self-craft", crafted: "Crafted", unknown: "Origin unknown", loot: "Looted", quest: "Quest reward", vendor: "Bought from a vendor",
-      auction: "Auction House (AH)", trade: "Traded", mail: "Received by mail", craft: "Crafted", start: "Starting gear", dungeonsim: "Simulated dungeon loot" }, craftedBy: n => "Crafted by " + n,
+      auction: "Auction House (AH)", trade: "Traded", mail: "Received by mail", craft: "Crafted", start: "Starting gear", dungeonsim: "Simulated dungeon loot", selfcraft: "Self-craft" }, craftedBy: n => "Crafted by " + n,
     originHelp: "Origin: CoA Bots 3.3 notes where a green or better piece came from when it is put on; pieces worn before that, traded or received by mail stay unknown.",
     enchanted: (n, m) => n + " of " + m + " pieces enchanted", enchantedMark: "Enchanted",
     requires: n => "Requires level " + n, armorValue: n => n + " Armor", damageRange: (a, b) => a + " - " + b + " Damage",
@@ -25,6 +25,13 @@ const ARMORY_WORDS = {
     statsGear: "Added up from the gear: the server does not save this character's stats (see How it works).",
     professions: "Professions", noProfessions: "No profession yet.",
     achievements: "Achievements", earned: n => n + " earned", points: n => n + " points", noAchievements: "None yet.",
+    gold: "Gold", goldNow: "on the character, as of its last save",
+    goldCurve: n => "One value a day, " + n + (n === 1 ? " day" : " days") + " so far (90 kept).",
+    goldNoCurve: "The curve fills in from the dashboard's first survey of the day (once an hour).",
+    events: "Latest changes", noEvents: "Nothing recorded yet.",
+    eventsOrigin: "CoA Bots 3.3 keeps only when each piece still owned was first put on; CoA Bots 3.3.1 adds enchantments and every change.",
+    equip: "equip", enchantOn: (e, item) => "enchant " + e + " on " + item,   // HTML: e and item come escaped
+    regear: n => "regear: " + n + (n === 1 ? " piece" : " pieces"), autogear: "autogear",
     noNames: "The server's DBC files were not found (dbcDir in dashboard.json): some names show as numbers.",
     noIcons: "No game client found (gameClient in dashboard.json) and web icons are off: items show their quality frame instead of an icon.",
     howTitle: "How it works",
@@ -55,7 +62,7 @@ const ARMORY_WORDS = {
     backToSearch: "← Chercher dans l'armurerie", copyLink: "Copier le lien", linkCopied: "Lien copié",
     avgItemLevel: "Niveau d'objet moyen", empty: "Vide", itemLevel: n => "Niveau d'objet " + n,
     origin: { self: "Fabriqué par lui-même", crafted: "Fabriqué", unknown: "Provenance inconnue", loot: "Butin", quest: "Récompense de quête", vendor: "Acheté à un marchand",
-      auction: "Hôtel des ventes (HV)", trade: "Échangé", mail: "Reçu par courrier", craft: "Fabriqué", start: "Équipement de départ", dungeonsim: "Butin de donjon simulé" }, craftedBy: n => "Fabriqué par " + n,
+      auction: "Hôtel des ventes (HV)", trade: "Échangé", mail: "Reçu par courrier", craft: "Fabriqué", start: "Équipement de départ", dungeonsim: "Butin de donjon simulé", selfcraft: "Fabriqué par lui-même" }, craftedBy: n => "Fabriqué par " + n,
     originHelp: "Provenance : CoA Bots 3.3 note d’où vient une pièce verte ou mieux quand elle est équipée ; celles portées avant, échangées ou reçues par courrier restent inconnues.",
     enchanted: (n, m) => n + " pièce" + (n > 1 ? "s" : "") + " enchantée" + (n > 1 ? "s" : "") + " sur " + m, enchantedMark: "Enchanté",
     requires: n => "Niveau " + n + " requis", armorValue: n => "Armure : " + n,
@@ -64,6 +71,13 @@ const ARMORY_WORDS = {
     statsGear: "Additionnées depuis l'équipement : le serveur n'enregistre pas les caractéristiques de ce personnage (voir Comment ça marche).",
     professions: "Métiers", noProfessions: "Aucun métier pour l'instant.",
     achievements: "Hauts faits", earned: n => n + " obtenus", points: n => n + " points", noAchievements: "Aucun pour l'instant.",
+    gold: "Or", goldNow: "sur le personnage, à sa dernière sauvegarde",
+    goldCurve: n => "Une valeur par jour, " + n + (n === 1 ? " jour" : " jours") + " pour l’instant (90 gardés).",
+    goldNoCurve: "La courbe se remplit dès le premier relevé du jour du dashboard (une fois par heure).",
+    events: "Dernières évolutions", noEvents: "Rien d’enregistré pour l’instant.",
+    eventsOrigin: "CoA Bots 3.3 ne garde que la première pose de chaque pièce encore possédée ; CoA Bots 3.3.1 ajoute les enchantements et chaque changement.",
+    equip: "équipe", enchantOn: (e, item) => "enchante " + e + " sur " + item,
+    regear: n => "rééquipement : " + n + (n === 1 ? " pièce" : " pièces"), autogear: "auto-équipement",
     noNames: "Les fichiers DBC du serveur sont introuvables (dbcDir dans dashboard.json) : certains noms s'affichent en nombres.",
     noIcons: "Aucun client de jeu trouvé (gameClient dans dashboard.json) et icônes web désactivées : les objets gardent leur cadre de qualité au lieu d'une icône.",
     howTitle: "Comment ça marche",
@@ -150,6 +164,34 @@ const DOLL_RIGHT = [9, 5, 6, 7, 10, 11, 12, 13];
 const DOLL_BOTTOM = [15, 16, 17];
 let SHEET = null;
 
+// "23/11 11:00": the user's own short form for the latest changes.
+function shortDate(ts) {
+  const d = new Date(ts * 1000), two = n => String(n).padStart(2, "0");
+  return two(d.getDate()) + "/" + two(d.getMonth() + 1) + " " + two(d.getHours()) + ":" + two(d.getMinutes());
+}
+
+// "22/11 10:25 equip [Item] · Crafted", "23/11 11:00 enchant Crusader on [Item]".
+function eventLine(e, words) {
+  const item = '<b class="gear-name q' + (e.quality || 0) + '">[' + esc(e.name) + "]</b>";
+  const source = e.source ? (words.origin || {})[e.source] || e.source : "";
+  if (e.kind === "regear") return '<span class="meta">' + esc(shortDate(e.at)) + "</span> " + esc(words.regear(e.count || 0))
+    + ' <span class="meta">(' + esc(e.source === "autogear" ? words.autogear : e.source) + ")</span>";
+  const what = e.kind === "enchant" ? words.enchantOn(esc(e.enchant || "?"), item)
+    : esc(e.kind === "equip" ? words.equip : e.kind) + " " + item + (source ? ' <span class="meta">· ' + esc(source) + "</span>" : "");
+  return '<span class="meta">' + esc(shortDate(e.at)) + "</span> " + what;
+}
+
+// The character's gold, one value a day: a small line, or a word while there are fewer than 2 days.
+function goldCurve(days, words) {
+  if (days.length < 2) return '<p class="meta">' + esc(days.length ? words.goldCurve(1) + " " + words.goldNoCurve : words.goldNoCurve) + "</p>";
+  const values = days.map(d => d[1]), low = Math.min(...values), high = Math.max(...values), span = high - low || 1;
+  const w = 280, h = 56, step = w / (days.length - 1);
+  const points = values.map((v, i) => (i * step).toFixed(1) + "," + (h - 4 - (v - low) / span * (h - 8)).toFixed(1)).join(" ");
+  return '<svg class="sheet-gold-curve" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none" role="img" aria-label="'
+    + esc(words.gold) + '"><polyline points="' + points + '" fill="none" stroke="var(--gold, #d9a520)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>'
+    + '<p class="meta">' + coins(low) + " – " + coins(high) + " · " + esc(words.goldCurve(days.length)) + "</p>";
+}
+
 function sheetDate(ts) {
   if (!ts) return "";
   return new Date(ts * 1000).toLocaleString(lang === "fr" ? "fr-FR" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -202,6 +244,12 @@ async function renderCharacter(name, popup) {
   const achievements = earned.latest.length ? '<ul class="events">' + earned.latest.map(a =>
     '<li><span class="dot live"></span><span><b>' + esc(a.name) + '</b><br><span class="meta">' + esc(sheetDate(a.at))
     + "</span></span></li>").join("") + "</ul>" : '<p class="empty">' + esc(words.noAchievements) + "</p>";
+  const gold = '<section class="card"><h2>' + esc(words.gold) + '</h2><p class="sheet-gold">' + coins(data.money || 0)
+    + ' <span class="meta">' + esc(words.goldNow) + "</span></p>" + goldCurve(data.moneyDays || [], words) + "</section>";
+  const events = data.events ? '<section class="card"><h2>' + esc(words.events) + "</h2>" + (data.events.rows.length
+    ? '<ul class="sheet-events">' + data.events.rows.map(e => "<li>" + eventLine(e, words) + "</li>").join("") + "</ul>"
+    : '<p class="empty">' + esc(words.noEvents) + "</p>")
+    + (data.events.from === "origin" ? '<p class="meta">' + esc(words.eventsOrigin) + "</p>" : "") + "</section>" : "";
   const notes = (data.names ? "" : '<p class="armory-note">' + esc(words.noNames) + "</p>")
     + (noIconSource(data.icons) ? '<p class="armory-note">' + esc(words.noIcons) + "</p>" : "");
 
@@ -227,6 +275,7 @@ async function renderCharacter(name, popup) {
       + '<section class="card"><h2>' + esc(words.achievements) + ' <span class="sub">' + esc(words.earned(num(earned.count)))
       + (earned.points === null ? "" : " · " + esc(words.points(num(earned.points)))) + "</span></h2>" + achievements
       + "</section></div>"
+    + '<div class="grid two">' + gold + events + "</div>"
     + (popup ? "" : armoryHow("sheet")) + '<div class="item-tip" hidden></div>';
 
   const copy = host.querySelector("[data-sheet-copy]");

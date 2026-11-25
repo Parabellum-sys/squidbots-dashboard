@@ -1105,7 +1105,8 @@ class Context:
             try:
                 from webapp.armory import Armory
                 self._armory = Armory(mysql, self.db, _armory_names, DBC_DIR, os.path.join(HERE, "icons"), guess_client(),
-                                      web_icons=SETTINGS.get("webIcons", True) is not False, bot_accounts=self.bot_like)
+                                      web_icons=SETTINGS.get("webIcons", True) is not False, bot_accounts=self.bot_like,
+                                      gold=self.vivant.gear.gold_of)
             except Exception as error:  # noqa: BLE001  the dashboard runs without its armory
                 self.armory_error = "%s: %s" % (type(error).__name__, error)
         return self._armory

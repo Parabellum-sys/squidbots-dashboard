@@ -4,6 +4,8 @@ Only the bots that have played (totaltime > 0: a bot account made but never logg
 band: bots and their average level, worn items and their average item level, empty slots, items by quality,
 and the share of items the bot made itself (item_instance.creatorGuid = the bot: CoA Bots' artisans sign what they
 make) or that another character made. One point a day is kept in data/<realm>/vivant-gear.json for the curves.
+The same survey reads every character's gold (characters.money): one value a day, 90 days, in data/<realm>/vivant-gold.json
+for the armory's gold curve.
 
 The survey runs on a thread of its own, never while a page waits: a page gets the last one. Each query's time goes to
 the dashboard's own output ("Gear survey: ... ms"), so its cost on a large realm can be read there.
@@ -33,6 +35,14 @@ class Gear:
         except (OSError, ValueError):
             saved = {}
         self.last = saved if isinstance(saved, dict) else {}
+        # {"days": ["YYYY-MM-DD", ...], "money": {guid: [copper or None, one per day]}}: the last KEEP_DAYS days.
+        self.gold_path = ctx.file("vivant-gold.json")
+        try:
+            gold = json.load(open(self.gold_path, encoding="utf-8"))
+        except (OSError, ValueError):
+            gold = {}
+        ok = isinstance(gold, dict) and isinstance(gold.get("days"), list) and isinstance(gold.get("money"), dict)
+        self.gold = gold if ok else {"days": [], "money": {}}
         self.running = False
         self.error = None
         self.lock = threading.Lock()
@@ -66,11 +76,20 @@ class Gear:
         """{bot name: average item level worn} of the last survey ({} before the first)."""
         return self.last.get("perBot") or {}
 
+    def gold_of(self, guid):
+        """[[day, copper], ...] of one character, oldest first ([] before the first survey that saw it)."""
+        with self.lock:
+            values = self.gold["money"].get(str(guid)) or []
+            return [[day, value] for day, value in zip(self.gold["days"], values) if value is not None]
+
     def _run(self, why=None):
         try:
             survey = self.survey()
+            money = survey.pop("money", None)
             with self.lock:
                 self.last = self._keep(survey, why)
+                if money is not None:
+                    self.gold = keep_gold(self.gold, time.strftime("%Y-%m-%d", time.localtime(survey["at"])), money)
                 self.error = None
             self._save()
         except Exception as error:  # noqa: BLE001  the page says it, and the last survey stays
@@ -115,6 +134,10 @@ class Gear:
             "JOIN {world}.item_template it ON it.entry = ii.itemEntry "
             "WHERE a.username LIKE '{bots}' AND c.totaltime > 0 GROUP BY c.guid").format(bots=bots, **db))
         out["perBot"] = {str(name): float(value) for name, value, *_ in each if value not in (None, "NULL", "")}
+        # Every character's gold (players too: one sheet works the same for both), for the armory's curve.
+        money = self._timed("gold per character", (
+            "SELECT guid, money FROM {characters}.characters WHERE totaltime > 0").format(**db))
+        out["money"] = {str(guid): int(value) for guid, value, *_ in money if str(value).isdigit()}
         top = self._timed("highest level", (
             "SELECT MAX(level) FROM {characters}.characters WHERE totaltime > 0").format(**db))
         out["maxLevel"] = int(top[0][0]) if top and top[0] and top[0][0] not in (None, "NULL", "") else None
@@ -145,13 +168,36 @@ class Gear:
         return dict(survey, days=days[-KEEP_DAYS:], maxSince=since)
 
     def _save(self):
-        try:
-            tmp = self.path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as handle:
-                json.dump(self.last, handle)
-            os.replace(tmp, self.path)
-        except OSError:
-            pass
+        for path, data in ((self.path, self.last), (self.gold_path, self.gold)):
+            try:
+                tmp = path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as handle:
+                    json.dump(data, handle, separators=(",", ":"))
+                os.replace(tmp, path)
+            except OSError:
+                pass
+
+
+def keep_gold(gold, day, money):
+    """The gold table with today's column set to `money` ({guid: copper}): a new day adds a column (None for those not
+    seen), the same day replaces it, columns past KEEP_DAYS go, and a character absent from all kept days goes too."""
+    days, table = list(gold.get("days") or []), {k: list(v) for k, v in (gold.get("money") or {}).items()}
+    if days and days[-1] == day:
+        for values in table.values():
+            values[-1] = None
+    else:
+        days.append(day)
+        for values in table.values():
+            values.append(None)
+    for guid, copper in money.items():
+        values = table.get(guid)
+        if values is None:
+            values = table[guid] = [None] * len(days)
+        values[-1] = copper
+    cut = max(0, len(days) - KEEP_DAYS)
+    days = days[cut:]
+    table = {guid: values[cut:] for guid, values in table.items() if any(v is not None for v in values[cut:])}
+    return {"days": days, "money": table}
 
 
 def summarize(people, items):

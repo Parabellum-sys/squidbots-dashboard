@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.3.1 (for CoA Bots 3.3.1)
+
+- **Armory, gold**: each sheet shows the character's gold, as of its last save, and a small curve of it with one value
+  a day, kept 90 days. The curve fills in from the dashboard's first survey of the day.
+- **Armory, latest changes**: the last 10 changes to a character's gear, newest first: a piece put on and where it came
+  from, an enchantment applied, or a bot's automatic regear (« 23/11 11:00 enchant Crusader on [Item] »). With
+  CoA Bots 3.3 only, the block shows when each piece still owned was first put on; an older server shows no block.
+- **Armory**: a piece the character made itself reads « Self-craft » there too.
+
 ## 3.3.0 (for CoA Bots 3.3)
 
 - **Living world, Gear tab**: every hour the dashboard surveys what the bots wear, by band of 10 levels: average item
