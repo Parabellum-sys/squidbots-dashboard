@@ -940,3 +940,4 @@ details.fold[open] > summary { margin-bottom: 8px; }
 .sheet-events { list-style: none; margin: 0; padding: 0; }
 .sheet-events li { padding: 3px 0; border-bottom: 1px solid var(--border, rgba(127,127,127,.2)); }
 .sheet-events li:last-child { border-bottom: 0; }
+td.nowrap { white-space: nowrap; }

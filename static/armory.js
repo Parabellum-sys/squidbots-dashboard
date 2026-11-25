@@ -16,7 +16,9 @@ const ARMORY_WORDS = {
     backToSearch: "← Search the armory", copyLink: "Copy link", linkCopied: "Link copied",
     avgItemLevel: "Average item level", empty: "Empty", itemLevel: n => "Item level " + n,
     origin: { self: "Self-craft", crafted: "Crafted", unknown: "Origin unknown", loot: "Looted", quest: "Quest reward", vendor: "Bought from a vendor",
-      auction: "Auction House (AH)", trade: "Traded", mail: "Received by mail", craft: "Crafted", start: "Starting gear", dungeonsim: "Dungeon loot", dungeon: "Dungeon loot", raid: "Raid loot", guildbank: "Guild bank", gift: "Gift from an alt", invasion: "Invasion reward", selfcraft: "Self-craft" }, craftedBy: n => "Crafted by " + n, giftFrom: n => "Gift from " + n,
+      auction: "Auction House (AH)", trade: "Traded", mail: "Received by mail", craft: "Crafted", start: "Starting gear", dungeonsim: "Dungeon loot", dungeon: "Dungeon loot", raid: "Raid loot", guildbank: "Guild bank", gift: "Gift from an alt", invasion: "Invasion reward", selfcraft: "Self-craft" }, craftedBy: n => "Crafted by " + n, giftFrom: n => "Gift from " + n, enchantedBy: n => "Enchanted by " + n,
+    enchanting: "Enchanter", enchSkill: n => "Enchanting " + n, enchFormulas: "Formulas no trainer teaches", enchNoFormula: "None yet: only the trainers' formulas.",
+    enchOrders: "Last orders served", enchNoOrder: "No order served yet.", enchFor: (e, item, who) => e + " on " + item + " for " + who,
     originHelp: "Origin: CoA Bots 3.3 notes where a green or better piece came from when it is put on; pieces worn before that stay unknown.",
     enchanted: (n, m) => n + " of " + m + " pieces enchanted", enchantedMark: "Enchanted",
     requires: n => "Requires level " + n, armorValue: n => n + " Armor", damageRange: (a, b) => a + " - " + b + " Damage",
@@ -62,7 +64,9 @@ const ARMORY_WORDS = {
     backToSearch: "← Chercher dans l'armurerie", copyLink: "Copier le lien", linkCopied: "Lien copié",
     avgItemLevel: "Niveau d'objet moyen", empty: "Vide", itemLevel: n => "Niveau d'objet " + n,
     origin: { self: "Fabriqué par lui-même", crafted: "Fabriqué", unknown: "Provenance inconnue", loot: "Butin", quest: "Récompense de quête", vendor: "Acheté à un marchand",
-      auction: "Hôtel des ventes (HV)", trade: "Échangé", mail: "Reçu par courrier", craft: "Fabriqué", start: "Équipement de départ", dungeonsim: "Butin de donjon", dungeon: "Butin de donjon", raid: "Butin de raid", guildbank: "Banque de guilde", gift: "Don d’un autre personnage", invasion: "Récompense d’invasion", selfcraft: "Fabriqué par lui-même" }, craftedBy: n => "Fabriqué par " + n, giftFrom: n => "Don de " + n,
+      auction: "Hôtel des ventes (HV)", trade: "Échangé", mail: "Reçu par courrier", craft: "Fabriqué", start: "Équipement de départ", dungeonsim: "Butin de donjon", dungeon: "Butin de donjon", raid: "Butin de raid", guildbank: "Banque de guilde", gift: "Don d’un autre personnage", invasion: "Récompense d’invasion", selfcraft: "Fabriqué par lui-même" }, craftedBy: n => "Fabriqué par " + n, giftFrom: n => "Don de " + n, enchantedBy: n => "Enchanté par " + n,
+    enchanting: "Enchanteur", enchSkill: n => "Enchantement " + n, enchFormulas: "Formules qu’aucun entraîneur n’enseigne", enchNoFormula: "Aucune pour l’instant : seulement celles des entraîneurs.",
+    enchOrders: "Dernières commandes servies", enchNoOrder: "Aucune commande servie pour l’instant.", enchFor: (e, item, who) => e + " sur " + item + " pour " + who,
     originHelp: "Provenance : CoA Bots 3.3 note d’où vient une pièce verte ou mieux quand elle est équipée ; celles portées avant restent inconnues.",
     enchanted: (n, m) => n + " pièce" + (n > 1 ? "s" : "") + " enchantée" + (n > 1 ? "s" : "") + " sur " + m, enchantedMark: "Enchanté",
     requires: n => "Niveau " + n + " requis", armorValue: n => "Armure : " + n,
@@ -176,7 +180,7 @@ function eventLine(e, words) {
   const source = e.source === "gift" && e.giver ? words.giftFrom(e.giver) : e.source ? (words.origin || {})[e.source] || e.source : "";
   if (e.kind === "regear") return '<span class="meta">' + esc(shortDate(e.at)) + "</span> " + esc(words.regear(e.count || 0))
     + ' <span class="meta">(' + esc(e.source === "autogear" ? words.autogear : e.source) + ")</span>";
-  const what = e.kind === "enchant" ? words.enchantOn(esc(e.enchant || "?"), item)
+  const what = e.kind === "enchant" ? words.enchantOn(esc(e.enchant || "?"), item) + (e.enchantedBy ? ' <span class="meta">· ' + esc(words.enchantedBy(e.enchantedBy)) + "</span>" : "")
     : esc(e.kind === "equip" ? words.equip : e.kind) + " " + item + (source ? ' <span class="meta">· ' + esc(source) + "</span>" : "");
   return '<span class="meta">' + esc(shortDate(e.at)) + "</span> " + what;
 }
@@ -275,7 +279,7 @@ async function renderCharacter(name, popup) {
       + '<section class="card"><h2>' + esc(words.achievements) + ' <span class="sub">' + esc(words.earned(num(earned.count)))
       + (earned.points === null ? "" : " · " + esc(words.points(num(earned.points)))) + "</span></h2>" + achievements
       + "</section></div>"
-    + '<div class="grid two">' + gold + events + "</div>"
+    + '<div class="grid two">' + gold + events + "</div>" + enchanterPart(data.enchanting, words)
     + (popup ? "" : armoryHow("sheet")) + '<div class="item-tip" hidden></div>';
 
   const copy = host.querySelector("[data-sheet-copy]");
@@ -356,10 +360,24 @@ function itemTipHtml(piece, slotWord) {
   if (piece.armor) lines.push("<div>" + esc(words.armorValue(piece.armor)) + "</div>");
   for (const stat of piece.stats) lines.push('<div class="tip-stat">+' + stat.value + " " + esc(stat.name) + "</div>");
   if (piece.enchant) lines.push('<div class="tip-green">' + esc(piece.enchant) + "</div>");
+  if (piece.enchant && piece.enchantedBy) lines.push('<div class="tip-origin">' + esc(words.enchantedBy(piece.enchantedBy)) + "</div>");
   for (const gem of piece.gems) lines.push('<div class="tip-gem">◆ ' + esc(gem) + "</div>");
   if (piece.requiredLevel > 1) lines.push("<div>" + esc(words.requires(piece.requiredLevel)) + "</div>");
   if (piece.origin) lines.push('<div class="tip-origin">' + esc(originWord(piece, words)) + "</div>");
   return lines.join("");
+}
+
+// An enchanter's part (CoA Bots 3.3.1): the formulas no trainer teaches that it knows, the last orders it served.
+function enchanterPart(part, words) {
+  if (!part) return "";
+  const formulas = part.rare.length ? '<ul class="sheet-events">' + part.rare.map(f => '<li><b class="gear-name q' + f.quality + '">[' + esc(f.name) + "]</b></li>").join("") + "</ul>"
+    : '<p class="empty">' + esc(words.enchNoFormula) + "</p>";
+  const orders = part.orders === null ? "" : '<h3 class="later">' + esc(words.enchOrders) + "</h3>" + (part.orders.length ? '<ul class="sheet-events">' + part.orders.map(o =>
+    '<li><span class="meta">' + esc(shortDate(o.at)) + "</span> " + words.enchFor(esc(o.enchant), '<b class="gear-name q' + o.quality + '">[' + esc(o.name) + "]</b>",
+      o.customer ? '<a href="#armory/' + esc(encodeURIComponent(o.customer)) + '">' + esc(o.customer) + "</a>" : "?") + (o.fee ? ' <span class="meta">· ' + coins(o.fee) + "</span>" : "") + "</li>").join("") + "</ul>"
+    : '<p class="empty">' + esc(words.enchNoOrder) + "</p>");
+  return '<section class="card"><h2>' + esc(words.enchanting) + ' <span class="sub">' + esc(words.enchSkill(part.skill)) + "</span></h2>"
+    + '<div class="grid two"><div><h3>' + esc(words.enchFormulas) + " · " + part.rare.length + "</h3>" + formulas + "</div><div>" + orders + "</div></div></section>";
 }
 
 // Self-craft, crafted by someone, or unknown (loot, quests, purchases: not kept anywhere yet).

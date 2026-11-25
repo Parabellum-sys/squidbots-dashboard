@@ -1274,6 +1274,11 @@ def public_vivant(payload):
         data[topic] = None
         data.setdefault("missing", []).append(topic)
     data["demo"] = []
+    # Enchanters: the bots only, a real player's name never reaches the public page.
+    enchanters = data.get("enchanters")
+    if isinstance(enchanters, dict):
+        for key in ("horde", "alliance", "feed"):
+            enchanters[key] = [{k: v for k, v in row.items() if k != "bot"} for row in enchanters.get(key) or [] if row.get("bot")]
 
     def clean(node):
         if isinstance(node, dict):

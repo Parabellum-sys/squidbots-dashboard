@@ -13,7 +13,7 @@ import re
 import threading
 import time
 
-from webapp import dbc, gear
+from webapp import dbc, enchanters, gear
 
 TOPICS = ("world", "economy", "monde")
 MAJOR = 1           # schema version this page understands: squidbot.<topic>/1
@@ -64,6 +64,8 @@ class Vivant:
         self.dbc = dbc.Tables(dbc_dir) if dbc_dir else None     # Map.dbc: the dungeons' names
         self.loot = (None, None)    # ((mtime, size) of BotLoot.log, its finds named)
         self.journal = LootJournal(ctx.file("vivant-loot.json"))    # the finds kept, read on from where it stopped
+        self.formulas = enchanters.Formulas(query, (getattr(ctx, "db", None) or {}).get("world"), self.dbc)     # the rare enchanting formulas, read once
+        self.enchanters = enchanters.Enchanters(ctx, query, self.formulas)          # ranking and feed, every 10 minutes
         self.hourly = (0.0, None)    # (read at, the hourly lines of CoaBots.log): read again every 5 minutes at most
         self.buys = (None, None)     # (BotLoot.log's size and date, its auction-house buys): read again when it changed
         # The module sends the auction count of the moment: the dashboard keeps the curve (a point per 15 min, 48 h).
@@ -246,6 +248,7 @@ class Vivant:
             out["log"] = tail_text(self.ctx.coa_log, 120)
             out["groups"] = self._groups(out, now)
             out["loot"] = self._dungeon_loot(now)
+            out["enchanters"] = self._enchanters(now, out)
             out["buys"] = self._auction_buys()
             self.gear.extra = lambda: day_extra(out)
             out["gear"] = self.gear.get(now, start=self._files_fresh(out, now))
@@ -253,6 +256,16 @@ class Vivant:
                 self.hourly = (now, dict(hourly_lines(self.ctx.coa_log) or {}, storeStatistics=self._store_statistics()))
             out["hourly"] = self.hourly[1] or {}
             return out
+
+    def _enchanters(self, now, out):
+        """The enchanters' ranking and rare formulas (enchanters.py); made-up on the test realm before CoA Economy's journals."""
+        if not self.query:
+            return None
+        real = self.enchanters.get(now)
+        if self.demo and not real.get("orders") and not real.get("journal"):
+            out["demo"].append("enchanters")
+            return enchanters.demo(now)
+        return real
 
     def _dungeon_loot(self, now):
         """The bots' last dungeon and raid finds (BotLoot.log), with the dungeon's and the boss's names.
@@ -546,7 +559,8 @@ class LootJournal:
     def __init__(self, store, keep=LOOT_KEEP, span=LOOT_SPAN):
         self.store, self.keep, self.span = store, keep, span
         try:
-            saved = json.load(open(store, encoding="utf-8"))
+            with open(store, encoding="utf-8") as handle:
+                saved = json.load(handle)
             self.at, self.rows = int(saved["at"]), list(saved["rows"])
         except (OSError, ValueError, KeyError, TypeError):
             self.at, self.rows = None, []

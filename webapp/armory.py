@@ -31,6 +31,7 @@ client, else from wow.zamimg.com in the browser ("webIcons": false turns that of
 import time
 import re
 
+from . import enchanters
 from .dbc import Tables
 from .icons import Icons
 
@@ -137,6 +138,7 @@ class Armory:
         self.icons = Icons(icons_dir, client_dir, self.dbc, web=web_icons, search=search_client)
         self.tables = {}                    # {table: (checked at, whether it exists)}: CoA Bots' own tables, checked every 10 min
         self.gold = gold                    # gold(guid) -> [[day, copper], ...]: the daily survey's values (Gear.gold_of)
+        self.formulas = enchanters.Formulas(query, self.world, self.dbc)    # the rare enchanting formulas, read once
 
     def rows(self, sql, args=()):
         return self.query(build(sql, args))
@@ -201,11 +203,37 @@ class Armory:
             if event["kind"] == "regear":          # one auto-gear pass of a bot: item 0, entry 0, detail = pieces changed
                 event.update(name="", count=_int(detail))
             elif event["kind"] == "enchant" and _int(detail):
+                event["enchantId"] = _int(detail)
                 event["enchant"] = self.dbc.text("SpellItemEnchantment", _int(detail), 14) or "Enchantment #%d" % _int(detail)
             elif event["source"] == "gift" and _int(detail):
                 event["giverGuid"] = _int(detail)
             out.append(event)
         return {"from": kind, "rows": out}
+
+    def _enchanted_by(self, guid, gear, events, orders_there):
+        """Enchanted by <name>: a piece's enchantment, and an "enchant" line of the latest changes, put on by an enchanter
+        bot's order (CoA Economy's coa_enchant_order: the customer, the item's entry, the enchantment). The ids used to
+        match are dropped either way."""
+        orders = []
+        if orders_there:
+            try:
+                orders = [(_int(e), _int(n), _int(a), _null(name)) for e, n, a, name in self.rows(
+                    "SELECT o.entry, o.enchant, o.at, c.name FROM {c}.coa_enchant_order o "
+                    "LEFT JOIN {c}.characters c ON c.guid = o.enchanter "
+                    "WHERE o.customer = %s ORDER BY o.at DESC LIMIT 60".format(c=self.chars), (guid,))]
+            except Exception:  # noqa: BLE001  another shape: no name, the enchantment alone
+                orders = []
+        for piece in gear:
+            wanted = (piece.get("entry"), piece.pop("enchantId", 0))
+            name = next((n for e, x, _, n in orders if (e, x) == wanted and n), None) if wanted[1] else None
+            if name:
+                piece["enchantedBy"] = name
+        for event in events:
+            wanted = (event.get("entry"), event.pop("enchantId", 0))
+            if event.get("source") == "artisan" and wanted[1]:
+                name = next((n for e, x, a, n in orders if (e, x) == wanted and abs(a - event["at"]) <= 300 and n), None)
+                if name:
+                    event["enchantedBy"] = name
 
     def _name_givers(self, things):
         """A gift (CoA SquidBot's CoaAltGive: a piece given by another character of the same player, detail = the giver's
@@ -335,6 +363,7 @@ class Armory:
                 "armor": item_armour, "stats": stats,
                 "enchant": (dbc.text("SpellItemEnchantment", enchant_ids[0], 14) or "Enchantment #%d" % enchant_ids[0])
                 if enchant_ids[0] else "",
+                "enchantId": enchant_ids[0],       # matched with an enchanter's order (_enchanted_by), then dropped
                 "gems": [dbc.text("SpellItemEnchantment", g, 14) or "Gem" for g in enchant_ids[2:5] if g],
                 # The icon's file name for the item's look; the page asks icons/<name>.png, then the web.
                 "icon": icon_names.get(_int(item[29]), ""),
@@ -411,6 +440,13 @@ class Armory:
         if events is not None:
             sheet["events"] = events
         self._name_givers(gear + (events or {}).get("rows", []))
+        # An enchanter (CoA Bots 3.3.1): its skill, the formulas no trainer teaches that it knows, the last orders it served.
+        orders_there = self._has(enchanters.ORDER_TABLE)
+        enchanting = enchanters.sheet_part(self.query, {"characters": self.chars, "world": self.world}, guid, self.formulas,
+                                           orders_there, self.dbc)
+        if enchanting:
+            sheet["enchanting"] = enchanting
+        self._enchanted_by(guid, gear, (events or {}).get("rows", []), orders_there)
         sheet["names"] = with_skill_names and with_achievements
         sheet["icons"] = self._icon_sources()
         return sheet

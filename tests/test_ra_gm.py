@@ -301,6 +301,104 @@ class DungeonLootTest(unittest.TestCase):
         self.assertEqual((rows[1]["bossName"], rows[0]["bossName"], rows[1]["mapName"]), ("Antu'sul", None, None))
 
 
+class EnchantersTest(unittest.TestCase):
+    """CoA Economy's enchanters (3.3.1): rare formulas, the ranking by faction, the feed, the armory's parts."""
+    DB = {"characters": "c", "world": "w", "auth": "a"}
+
+    def test_taught_spell(self):
+        from webapp import enchanters
+        spells = type("Dbc", (), {"get": lambda self, t, k, f, d=0: {(113193, 71): 36, (113193, 116): 64441}.get((k, f), d)})()
+        self.assertEqual(enchanters.taught_spell(483, 20034, spells), 20034)          # "Learning", then the recipe's spell
+        self.assertEqual(enchanters.taught_spell(113193, 0, spells), 64441)           # a spell that teaches one
+        self.assertEqual(enchanters.taught_spell(7418, 0, spells), 7418)
+
+    def test_formulas_beyond_the_trainers(self):
+        from webapp import enchanters
+
+        def query(sql):
+            if "trainer_spell" in sql:
+                return [("7418",)]
+            if "npc_trainer" in sql:
+                raise RuntimeError("no such table")
+            return [("6342", "Formula: Minor Mana", "2", "483", "7418"), ("16252", "Formula: Crusader", "3", "483", "20034")]
+        self.assertEqual(enchanters.Formulas(query, "w").get(), {20034: {"item": 16252, "name": "Formula: Crusader", "quality": 3}})
+
+    def ranking(self, tables):
+        from webapp import enchanters
+        asked = []
+
+        def query(sql):
+            asked.append(sql)
+            if "information_schema" in sql:
+                return [("1" if any(t in sql for t in tables) else "0",)]
+            if "character_skills s JOIN" in sql and "username" in sql:
+                return [("7", "Sethi Bot", "2", "8", "70", "400", "1"), ("8", "Elyn", "4", "11", "80", "450", "0"),
+                        ("9", "Bor Bot", "3", "2", "60", "300", "1")]
+            if "character_spell" in sql:
+                return [("8", "3")]
+            if "GROUP BY enchanter" in sql:
+                return [("7", "12", "340000"), ("9", "40", "900000")]
+            if "coa_formula_event" in sql:
+                return [("1795600000", "Elyn", "0", "20034", "Formula: Crusader", "3", "auction", "125000", "0")]
+            return []
+        ctx = type("Ctx", (), {"db": self.DB, "bot_like": "RNDBOT%"})()
+        formulas = type("F", (), {"get": lambda self: {20034: {"item": 16252, "name": "Formula: Crusader", "quality": 3}}})()
+        return enchanters.Enchanters(ctx, query, formulas).read(1795600100), asked
+
+    def test_ranking_and_feed(self):
+        got, asked = self.ranking(["coa_enchant_order", "coa_formula_event"])
+        self.assertEqual([(r["name"], r["orders"], r["fees"]) for r in got["alliance"]], [("Bor Bot", 40, 900000), ("Elyn", 0, 0)])
+        self.assertEqual((got["horde"][0]["name"], got["horde"][0]["skill"], got["count"]), ("Sethi Bot", 400, {"horde": 1, "alliance": 2}))
+        self.assertEqual(got["alliance"][1]["rare"], 3)
+        self.assertEqual(got["feed"], [{"at": 1795600000, "name": "Elyn", "faction": "alliance", "formula": "Formula: Crusader",
+                                        "quality": 3, "how": "auction", "price": 125000, "bot": False}])
+        self.assertIn("LEFT JOIN w.item_template it ON it.entry = f.recipe", [q for q in asked if "coa_formula_event f" in q][0])
+
+    def test_ranking_from_the_stats_table(self):
+        from webapp import enchanters
+        asked = []
+
+        def query(sql):
+            asked.append(sql)
+            if "information_schema" in sql:
+                return [("1",)]
+            if "username" in sql and "character_skills" in sql:
+                return [("7", "Sethi Bot", "2", "8", "70", "400", "1")]
+            if "coa_enchanter_stats" in sql:
+                return [("7", "512", "12345678")]
+            return []
+        ctx = type("Ctx", (), {"db": self.DB, "bot_like": "RNDBOT%"})()
+        got = enchanters.Enchanters(ctx, query, type("F", (), {"get": lambda self: {}})()).read(0)
+        self.assertEqual((got["horde"][0]["orders"], got["horde"][0]["fees"]), (512, 12345678))
+        self.assertFalse(any("GROUP BY enchanter" in q for q in asked))
+
+    def test_older_server_waits(self):
+        got, _ = self.ranking([])
+        self.assertEqual((got["orders"], got["journal"], got["feed"]), (False, False, []))
+        self.assertEqual(got["horde"][0]["orders"], None)          # the page says it waits, not 0
+
+    def test_public_page_keeps_the_bots_only(self):
+        import squidbots
+        got, _ = self.ranking(["coa_enchant_order", "coa_formula_event"])
+        public = squidbots.public_vivant({"enchanters": got, "demo": []})["enchanters"]
+        self.assertEqual([r["name"] for r in public["alliance"]], ["Bor Bot"])
+        self.assertEqual(public["feed"], [])
+        self.assertNotIn("bot", public["horde"][0])
+
+    def test_enchanted_by(self):
+        from webapp import armory
+        sheet = armory.Armory.__new__(armory.Armory)
+        sheet.chars = "c"
+        sheet.query = lambda sql: [("12345", "1900", "1795600000", "Sethi Bot")]
+        gear = [{"entry": 12345, "enchantId": 1900}, {"entry": 12345, "enchantId": 0}, {"entry": 777, "enchantId": 1900}]
+        events = [{"at": 1795600030, "kind": "enchant", "entry": 12345, "source": "artisan", "enchantId": 1900},
+                  {"at": 1795500000, "kind": "enchant", "entry": 12345, "source": "artisan", "enchantId": 1900}]
+        sheet._enchanted_by(7, gear, events, True)
+        self.assertEqual([g.get("enchantedBy") for g in gear], ["Sethi Bot", None, None])
+        self.assertEqual([e.get("enchantedBy") for e in events], ["Sethi Bot", None])
+        self.assertFalse(any("enchantId" in x for x in gear + events))
+
+
 class GearTest(unittest.TestCase):
     def test_summary_by_band(self):
         from webapp import gear
@@ -509,7 +607,7 @@ class ItemEventTest(unittest.TestCase):
         got = sheet._events(7)
         self.assertEqual(got["from"], "event")
         self.assertEqual(got["rows"][0], {"at": 1795600000, "kind": "enchant", "entry": 12345, "name": "Sword", "quality": 3,
-                                          "source": "", "enchant": "Crusader"})
+                                          "source": "", "enchant": "Crusader", "enchantId": 1900})
         self.assertEqual(got["rows"][1]["source"], "craft")
         self.assertIn("coa_item_event", asked[-1])
         self.assertIn("ORDER BY e.id DESC LIMIT 10", asked[-1])

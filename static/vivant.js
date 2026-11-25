@@ -5,7 +5,7 @@
 
 const VIVANT_WORDS = {
   en: {
-    tabs: { population: "Population", monde: "World life", economy: "Economy", equipment: "Equipment", groups: "Groups & dungeons", loot: "General loot", health: "Health & journal" },
+    tabs: { population: "Population", monde: "World life", economy: "Economy", enchanters: "Enchanters", equipment: "Equipment", groups: "Groups & dungeons", loot: "General loot", health: "Health & journal" },
     journal: "Journal", details: "Details", settingsLike: "Souls and surnames (settings of the realm)",
     lootAll: "All", lootWhere: { dungeon: "Dungeons", raid: "Raids", world: "World" }, lootMin: { 4: "Epic and better", 3: "Rare and better", 2: "Uncommon and better" },
     lootWorld: "world", spreadOnStats: "The spread by level is on the Stats page.",
@@ -15,6 +15,12 @@ const VIVANT_WORDS = {
     buysKinds: { classic: "Classic bots", selfFound: "Self-found bots" }, buysVisits: "Visits", buysUpgrades: "Upgrades", buysBags: "Bags", buysSpent: "Spent",
     buysWhy: (b, n) => b + " without budget, " + n + " with nothing worth it", buysLast: "Last buys", buysUpgrade: "upgrade", buysBag: "bag",
     buysGain: g => "gain " + g, buysLevel: l => "level " + l,
+    ench: { top: s => "Top enchanters · " + s, horde: "Horde", alliance: "Alliance", count: n => n + " enchanters", skill: "Skill", orders: "Orders",
+      fees: "Gold", rare: "Rare", none: "No enchanter on this side yet.", ordersWait: "Orders served and gold earned come with CoA Bots 3.3.1 (CoA Economy's order journal).",
+      feed: "Rare formulas learned", feedHelp: "Formulas no trainer teaches: found in bags, bought, or the daily draw. The 20 newest.",
+      feedWait: "The formulas learned come with CoA Bots 3.3.1 (CoA Economy's formula journal).", feedNone: "No rare formula learned yet.",
+      how: { bags: "from its bags", drawn: "daily draw", auction: "Auction House (AH)", vendor: "vendor", need: "need roll" },
+      formulas: n => n + " formulas no trainer teaches", wait: "Waiting for the first reading of the realm's enchanters.", error: "The enchanters could not be read" },
     enchTitle: "Enchanters, last hour", enchOnline: "Online", enchTries: "Tries", enchPut: "Enchantments put on", enchDe: "Items disenchanted",
     enchWhy: "Nothing put on", enchNone: "No enchanters line in CoaBots.log yet (once an hour).",
     enchReasons: { noRecipe: "no recipe", noRod: "no rod", noReagent: "no reagent", noGold: "no gold", noGain: "no gain" },
@@ -97,7 +103,7 @@ const VIVANT_WORDS = {
     actionsSoon: "Commands to the bots (stop, resume, summon, unstuck) arrive with the module, through the world console.",
   },
   fr: {
-    tabs: { population: "Population", monde: "Vie du monde", economy: "Économie", equipment: "Équipement", groups: "Groupes et donjons", loot: "Butin général", health: "Santé et journal" },
+    tabs: { population: "Population", monde: "Vie du monde", economy: "Économie", enchanters: "Enchanteurs", equipment: "Équipement", groups: "Groupes et donjons", loot: "Butin général", health: "Santé et journal" },
     journal: "Journal", details: "Détails", settingsLike: "Âmes et noms de famille (réglages du royaume)",
     lootAll: "Tout", lootWhere: { dungeon: "Donjons", raid: "Raids", world: "Monde" }, lootMin: { 4: "Épique et mieux", 3: "Rare et mieux", 2: "Inhabituel et mieux" },
     lootWorld: "monde", spreadOnStats: "La répartition par niveau est sur la page Stats.",
@@ -107,6 +113,12 @@ const VIVANT_WORDS = {
     buysKinds: { classic: "Bots classiques", selfFound: "Bots autonomes" }, buysVisits: "Visites", buysUpgrades: "Améliorations", buysBags: "Sacs", buysSpent: "Dépensé",
     buysWhy: (b, n) => b + " sans budget, " + n + " sans rien d’intéressant", buysLast: "Derniers achats", buysUpgrade: "amélioration", buysBag: "sac",
     buysGain: g => "gain " + g, buysLevel: l => "niveau " + l,
+    ench: { top: s => "Meilleurs enchanteurs · " + s, horde: "Horde", alliance: "Alliance", count: n => n + " enchanteurs", skill: "Compétence", orders: "Commandes",
+      fees: "Or", rare: "Rares", none: "Aucun enchanteur de ce côté pour l’instant.", ordersWait: "Les commandes servies et l’or gagné arrivent avec CoA Bots 3.3.1 (journal des commandes de CoA Economy).",
+      feed: "Formules rares apprises", feedHelp: "Les formules qu’aucun entraîneur n’enseigne : trouvées dans les sacs, achetées ou tirées au sort chaque jour. Les 20 dernières.",
+      feedWait: "Les formules apprises arrivent avec CoA Bots 3.3.1 (journal des formules de CoA Economy).", feedNone: "Aucune formule rare apprise pour l’instant.",
+      how: { bags: "de ses sacs", drawn: "tirage du jour", auction: "Hôtel des ventes (HV)", vendor: "vendeur", need: "jet de besoin" },
+      formulas: n => n + " formules qu’aucun entraîneur n’enseigne", wait: "En attente de la première lecture des enchanteurs du royaume.", error: "Les enchanteurs n’ont pas pu être lus" },
     enchTitle: "Enchanteurs, dernière heure", enchOnline: "En ligne", enchTries: "Essais", enchPut: "Enchantements posés", enchDe: "Objets désenchantés",
     enchWhy: "Rien posé", enchNone: "Pas encore de ligne enchanters dans CoaBots.log (une par heure).",
     enchReasons: { noRecipe: "pas de recette", noRod: "pas de bâtonnet", noReagent: "pas de composant", noGold: "pas d’or", noGain: "pas de gain" },
@@ -232,7 +244,7 @@ function renderVivant() {
     const say = topic === "groups" ? w.noDataYet : w.missing(w.files[topic], OPTION_KEYS[topic]);
     vbody.innerHTML = '<section class="card"><p class="empty">' + esc(say) + "</p></section>" + (VIVANT_TAB === "health" ? liveLogCard(w) : "");
     if (VIVANT_TAB === "health") showLiveLog(w);
-  } else ({ population: vivantPopulation, monde: vivantMonde, economy: vivantEconomy, equipment: vivantEquipment, groups: vivantGroups, loot: vivantLoot, health: vivantHealth })[VIVANT_TAB](vbody, w);
+  } else ({ population: vivantPopulation, monde: vivantMonde, economy: vivantEconomy, enchanters: vivantEnchanters, equipment: vivantEquipment, groups: vivantGroups, loot: vivantLoot, health: vivantHealth })[VIVANT_TAB](vbody, w);
   if (VIVANT_TAB === "health") {           // the world's journal, under the health of the world (6 tabs became 5)
     vbody.insertAdjacentHTML("beforeend", capitalsCard(w) + (PUBLIC ? "" : '<div id="vvEvents"></div>'));
     if (!PUBLIC) vivantEvents(document.getElementById("vvEvents"), w);
@@ -463,7 +475,7 @@ function vivantEconomy(body, w) {
     '<div class="grid two"><section class="card"><h2>' + esc(w.orders) + "</h2>" + table("<th>" + esc(w.item) + '</th><th class="r">' + esc(w.gold) +
       "</th><th></th><th></th>", orderRows, why("craft_orders", "CraftOrders")) + "</section>" +
     '<section class="card"><h2>' + esc(w.auctionsWeek) + '</h2><div class="chart" id="vvAh"></div></section></div>' +
-    enchantersCard(w) + buysCard(w) +
+    buysCard(w) +
     '<section class="card"><h2>' + esc(w.goldDays) + '</h2><div class="chart" id="vvGoldDays"></div></section>' +
     fold("eco", w.details, '<div class="grid two"><section class="card"><h2>' + esc(w.smelt) + "</h2>" + (d.smelt_24h == null ? '<p class="empty">' + esc(w.soon) + "</p>" :
       table("<th>" + esc(w.item) + '</th><th class="r">' + esc(w.qty) + "</th>", smeltRows, w.needs("Materials"))) + "</section>" +
@@ -703,6 +715,34 @@ function buysCard(w) {
     (r.upgrade ? " · " + esc(w.buysGain(r.gain)) : "") + "</div></td><td>" + esc(r.bot) + '<div class="meta">' + esc(w.buysLevel(r.level)) + " · " +
     esc(w.buysKinds[r.selfFound ? "selfFound" : "classic"]) + '</div></td><td class="r">' + coins(r.price) + '</td><td class="r meta">' + esc(ago(r.ts)) + "</td></tr>").join("");
   return head + kinds + (list ? '<h3 class="later">' + esc(w.buysLast) + '</h3><div class="scroll loot-list"><table><tbody>' + list + "</tbody></table></div>" : "") + "</section>";
+}
+
+// Enchanters (CoA Bots 3.3.1, the user 25/11: "pouvoir follow même les top enchanteur du serveur horde/ally, les recettes rares
+// apprises"): the ranking by faction and the rare formulas learned (webapp/enchanters.py), then the hourly line below.
+// Whole gold pieces: a ranking reads "853 g", not "853 g 12 s 40 c" on two lines.
+const goldOnly = c => c == null ? "–" : c < 10000 ? coins(c) : '<span class="coin g">' + num(Math.round(c / 10000)) + "</span>";
+function vivantEnchanters(body, w) {
+  const d = VIVANT.enchanters, e = w.ench;
+  const classes = (typeof LAST !== "undefined" && LAST && LAST.classNames) || {};
+  const who = name => PUBLIC ? esc(name) : '<a href="#armory/' + encodeURIComponent(name) + '">' + esc(name) + "</a>";
+  if (!d) { body.innerHTML = '<section class="card"><p class="empty">' + esc(e.wait) + "</p></section>" + enchantersCard(w); return; }
+  const side = key => {
+    const rows = (d[key] || []).map((r, i) => '<tr><td class="meta">' + (i + 1) + "</td><td>" + who(r.name) + '<div class="meta">' +
+      esc((classes[r.cls] || "#" + r.cls) + " · " + r.level) + '</div></td><td class="r">' + num(r.skill) + '</td><td class="r">' +
+      (r.orders == null ? "–" : num(r.orders)) + '</td><td class="r nowrap">' + goldOnly(r.fees) + '</td><td class="r">' + num(r.rare) + "</td></tr>").join("");
+    return '<section class="card"><h2>' + factionDot(key) + esc(e.top(e[key])) + ' <span class="sub">' + esc(e.count(num((d.count || {})[key] || 0))) + "</span></h2>" +
+      (rows ? '<div class="scroll"><table><thead><tr><th></th><th></th><th class="r">' + esc(e.skill) + '</th><th class="r">' + esc(e.orders) +
+        '</th><th class="r">' + esc(e.fees) + '</th><th class="r">' + esc(e.rare) + "</th></tr></thead><tbody>" + rows + "</tbody></table></div>"
+        : '<p class="empty">' + esc(e.none) + "</p>") + "</section>";
+  };
+  const feed = (d.feed || []).map(f => '<tr><td class="meta">' + esc(ago(f.at)) + "</td><td>" + factionDot(f.faction) + who(f.name) + "</td><td>" +
+    qualityName(f.formula, f.quality) + '</td><td class="meta">' + esc(e.how[f.how] || f.how) + (f.price ? " · " + goldOnly(f.price) : "") + "</td></tr>").join("");
+  body.innerHTML = topicError(d) + (d.error ? '<div class="banner">' + esc(e.error) + "</div>" : "") +
+    (d.orders ? "" : '<p class="meta">' + esc(e.ordersWait) + "</p>") +
+    '<div class="grid two">' + side("horde") + side("alliance") + "</div>" +
+    '<section class="card"><h2>' + esc(e.feed) + ' <span class="sub">' + esc(e.formulas(num(d.formulas || 0))) + '</span></h2><p class="meta">' + esc(e.feedHelp) + "</p>" +
+    (feed ? '<div class="scroll"><table><tbody>' + feed + "</tbody></table></div>" : '<p class="empty">' + esc(d.journal ? e.feedNone : e.feedWait) + "</p>") + "</section>" +
+    enchantersCard(w);
 }
 
 // Enchanters (CoA Economy's hourly line of CoaBots.log): what the bots' enchanters put on, and why not.

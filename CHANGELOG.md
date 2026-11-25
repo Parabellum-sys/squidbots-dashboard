@@ -13,6 +13,12 @@
 - **Armory, where each piece came from**: "Dungeon loot" for a dungeon, real or simulated, "Raid loot", and with CoA Bots
   3.3.1 also received by mail, traded, taken from the guild bank, an invasion reward or a gift from another
   character of the same player ("Gift from <name>"). "Looted" now means the open world.
+- **Living world, Enchanters** (new tab): the realm's top 10 enchanters, Horde and Alliance apart, with their skill, the
+  orders they served, the gold those orders paid them and how many formulas they know that no trainer teaches; then
+  the 20 latest formulas learned that no trainer teaches, and how (from bags, need roll, daily draw, auction house,
+  vendor). Each name opens its armory sheet. Orders and formulas come with CoA Bots 3.3.1; before, the tab says so.
+- **Armory, enchanters**: an enchanter's sheet lists the formulas it knows that no trainer teaches and the last orders it
+  served; a piece enchanted on order reads "Enchanted by <name>".
 
 ## 3.3.0 (for CoA Bots 3.3)
 
