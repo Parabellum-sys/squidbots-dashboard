@@ -520,6 +520,18 @@ class ItemEventTest(unittest.TestCase):
         row = sheet._events(7)["rows"][0]
         self.assertEqual((row["kind"], row["count"], row["name"], row["source"]), ("regear", 14, "", "autogear"))
 
+    def test_gift_names_its_giver(self):
+        sheet, asked = self.sheet(["coa_item_event"], [("1795590000", "equip", "4", "gift", "42", "Ring", "2")])
+        events = sheet._events(7)
+        self.assertEqual(events["rows"][0]["giverGuid"], 42)
+        gear = [{"origin": "gift", "originDetail": 42}, {"origin": "gift", "originDetail": 99}, {"origin": "loot", "originDetail": 42}]
+        sheet.query = lambda sql: asked.append(sql) or [("42", "Sethi")]
+        sheet._name_givers(gear + events["rows"])
+        self.assertIn("WHERE guid IN (42,99)", asked[-1])
+        self.assertEqual([g.get("giver") for g in gear], ["Sethi", None, None])
+        self.assertEqual(events["rows"][0]["giver"], "Sethi")
+        self.assertNotIn("giverGuid", events["rows"][0])
+
     def test_event_table_without_origin_table(self):
         sheet, asked = self.sheet(["coa_item_event"], [("1795590000", "equip", "4", "", "0", "Ring", "2")])
         self.assertEqual(sheet._events(7)["rows"][0]["source"], "")

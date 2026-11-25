@@ -11,7 +11,8 @@
 - **General loot**: 100 finds per tab instead of 40, and an "Epic and better" choice. The dashboard keeps its finds
   across restarts and keeps epics apart, so an epic from days ago is still there behind hundreds of newer rare finds.
 - **Armory, where each piece came from**: "Dungeon loot" for a dungeon, real or simulated, "Raid loot", and with CoA Bots
-  3.3.1 also received by mail, traded, taken from the guild bank or an invasion reward. "Looted" now means the open world.
+  3.3.1 also received by mail, traded, taken from the guild bank, an invasion reward or a gift from another
+  character of the same player ("Gift from <name>"). "Looted" now means the open world.
 
 ## 3.3.0 (for CoA Bots 3.3)
 

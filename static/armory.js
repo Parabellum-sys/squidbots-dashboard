@@ -16,7 +16,7 @@ const ARMORY_WORDS = {
     backToSearch: "← Search the armory", copyLink: "Copy link", linkCopied: "Link copied",
     avgItemLevel: "Average item level", empty: "Empty", itemLevel: n => "Item level " + n,
     origin: { self: "Self-craft", crafted: "Crafted", unknown: "Origin unknown", loot: "Looted", quest: "Quest reward", vendor: "Bought from a vendor",
-      auction: "Auction House (AH)", trade: "Traded", mail: "Received by mail", craft: "Crafted", start: "Starting gear", dungeonsim: "Dungeon loot", dungeon: "Dungeon loot", raid: "Raid loot", guildbank: "Guild bank", invasion: "Invasion reward", selfcraft: "Self-craft" }, craftedBy: n => "Crafted by " + n,
+      auction: "Auction House (AH)", trade: "Traded", mail: "Received by mail", craft: "Crafted", start: "Starting gear", dungeonsim: "Dungeon loot", dungeon: "Dungeon loot", raid: "Raid loot", guildbank: "Guild bank", gift: "Gift from an alt", invasion: "Invasion reward", selfcraft: "Self-craft" }, craftedBy: n => "Crafted by " + n, giftFrom: n => "Gift from " + n,
     originHelp: "Origin: CoA Bots 3.3 notes where a green or better piece came from when it is put on; pieces worn before that stay unknown.",
     enchanted: (n, m) => n + " of " + m + " pieces enchanted", enchantedMark: "Enchanted",
     requires: n => "Requires level " + n, armorValue: n => n + " Armor", damageRange: (a, b) => a + " - " + b + " Damage",
@@ -62,7 +62,7 @@ const ARMORY_WORDS = {
     backToSearch: "← Chercher dans l'armurerie", copyLink: "Copier le lien", linkCopied: "Lien copié",
     avgItemLevel: "Niveau d'objet moyen", empty: "Vide", itemLevel: n => "Niveau d'objet " + n,
     origin: { self: "Fabriqué par lui-même", crafted: "Fabriqué", unknown: "Provenance inconnue", loot: "Butin", quest: "Récompense de quête", vendor: "Acheté à un marchand",
-      auction: "Hôtel des ventes (HV)", trade: "Échangé", mail: "Reçu par courrier", craft: "Fabriqué", start: "Équipement de départ", dungeonsim: "Butin de donjon", dungeon: "Butin de donjon", raid: "Butin de raid", guildbank: "Banque de guilde", invasion: "Récompense d’invasion", selfcraft: "Fabriqué par lui-même" }, craftedBy: n => "Fabriqué par " + n,
+      auction: "Hôtel des ventes (HV)", trade: "Échangé", mail: "Reçu par courrier", craft: "Fabriqué", start: "Équipement de départ", dungeonsim: "Butin de donjon", dungeon: "Butin de donjon", raid: "Butin de raid", guildbank: "Banque de guilde", gift: "Don d’un autre personnage", invasion: "Récompense d’invasion", selfcraft: "Fabriqué par lui-même" }, craftedBy: n => "Fabriqué par " + n, giftFrom: n => "Don de " + n,
     originHelp: "Provenance : CoA Bots 3.3 note d’où vient une pièce verte ou mieux quand elle est équipée ; celles portées avant restent inconnues.",
     enchanted: (n, m) => n + " pièce" + (n > 1 ? "s" : "") + " enchantée" + (n > 1 ? "s" : "") + " sur " + m, enchantedMark: "Enchanté",
     requires: n => "Niveau " + n + " requis", armorValue: n => "Armure : " + n,
@@ -173,7 +173,7 @@ function shortDate(ts) {
 // "22/11 10:25 equip [Item] · Crafted", "23/11 11:00 enchant Crusader on [Item]".
 function eventLine(e, words) {
   const item = '<b class="gear-name q' + (e.quality || 0) + '">[' + esc(e.name) + "]</b>";
-  const source = e.source ? (words.origin || {})[e.source] || e.source : "";
+  const source = e.source === "gift" && e.giver ? words.giftFrom(e.giver) : e.source ? (words.origin || {})[e.source] || e.source : "";
   if (e.kind === "regear") return '<span class="meta">' + esc(shortDate(e.at)) + "</span> " + esc(words.regear(e.count || 0))
     + ' <span class="meta">(' + esc(e.source === "autogear" ? words.autogear : e.source) + ")</span>";
   const what = e.kind === "enchant" ? words.enchantOn(esc(e.enchant || "?"), item)
@@ -365,6 +365,7 @@ function itemTipHtml(piece, slotWord) {
 // Self-craft, crafted by someone, or unknown (loot, quests, purchases: not kept anywhere yet).
 function originWord(piece, words) {
   if (piece.origin === "crafted" && piece.crafter) return words.craftedBy(piece.crafter);
+  if (piece.origin === "gift" && piece.giver) return words.giftFrom(piece.giver);
   return (words.origin || {})[piece.origin] || piece.origin || "";
 }
 

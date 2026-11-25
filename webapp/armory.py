@@ -202,8 +202,26 @@ class Armory:
                 event.update(name="", count=_int(detail))
             elif event["kind"] == "enchant" and _int(detail):
                 event["enchant"] = self.dbc.text("SpellItemEnchantment", _int(detail), 14) or "Enchantment #%d" % _int(detail)
+            elif event["source"] == "gift" and _int(detail):
+                event["giverGuid"] = _int(detail)
             out.append(event)
         return {"from": kind, "rows": out}
+
+    def _name_givers(self, things):
+        """A gift (CoA SquidBot's CoaAltGive: a piece given by another character of the same player, detail = the giver's
+        guid): its giver's name as "giver", none when the character is gone (the page then reads a gift alone)."""
+        wanted = {t.get("giverGuid") or t.get("originDetail") for t in things if (t.get("origin") or t.get("source")) == "gift"} - {None, 0}
+        if not wanted:
+            return
+        try:
+            names = {_int(g): _null(n) for g, n in self.rows("SELECT guid, name FROM {c}.characters WHERE guid IN ({ids})".format(
+                c=self.chars, ids=",".join(str(_int(g)) for g in sorted(wanted))))}
+        except Exception:  # noqa: BLE001  a name is a comfort: the gift alone
+            return
+        for t in things:
+            name = names.get(t.pop("giverGuid", None) or (t.get("originDetail") if t.get("origin") == "gift" else None))
+            if name:
+                t["giver"] = name
 
     def status(self):
         """What the page can show besides the database: names from the DBC files, where icons come from."""
@@ -392,6 +410,7 @@ class Armory:
         events = self._events(guid)
         if events is not None:
             sheet["events"] = events
+        self._name_givers(gear + (events or {}).get("rows", []))
         sheet["names"] = with_skill_names and with_achievements
         sheet["icons"] = self._icon_sources()
         return sheet
