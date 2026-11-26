@@ -15,11 +15,11 @@ const ARMORY_WORDS = {
     loading: "Loading…", failed: "The dashboard did not answer.", level: "Level",
     backToSearch: "← Search the armory", copyLink: "Copy link", linkCopied: "Link copied",
     avgItemLevel: "Average item level", empty: "Empty", itemLevel: n => "Item level " + n,
-    origin: { self: "Self-craft", crafted: "Crafted", unknown: "Origin unknown", loot: "Looted", quest: "Quest reward", vendor: "Bought from a vendor",
+    origin: { self: "Self-craft", crafted: "Crafted", unknown: "Acquired before tracking", loot: "Looted", quest: "Quest reward", vendor: "Bought from a vendor",
       auction: "Auction House (AH)", trade: "Traded", mail: "Received by mail", craft: "Crafted", start: "Starting gear", dungeonsim: "Dungeon loot", dungeon: "Dungeon loot", raid: "Raid loot", guildbank: "Guild bank", gift: "Gift from an alt", invasion: "Invasion reward", selfcraft: "Self-craft" }, craftedBy: n => "Crafted by " + n, giftFrom: n => "Gift from " + n, enchantedBy: n => "Enchanted by " + n,
     enchanting: "Enchanter", enchSkill: n => "Enchanting " + n, enchFormulas: "Formulas no trainer teaches", enchNoFormula: "None yet: only the trainers' formulas.",
     enchOrders: "Last orders served", enchNoOrder: "No order served yet.", enchFor: (e, item, who) => e + " on " + item + " for " + who,
-    originHelp: "Origin: CoA Bots 3.3 notes where a green or better piece came from when it is put on; pieces worn before that stay unknown.",
+    originHelp: "Origin: CoA Bots 3.3 notes where a green or better piece came from when it is put on; pieces worn before that show “Acquired before tracking”.",
     enchanted: (n, m) => n + " of " + m + " pieces enchanted", enchantedMark: "Enchanted",
     requires: n => "Requires level " + n, armorValue: n => n + " Armor", damageRange: (a, b) => a + " - " + b + " Damage",
     speed: n => "Speed " + n, dps: n => "(" + n + " damage per second)",
@@ -63,11 +63,11 @@ const ARMORY_WORDS = {
     loading: "Chargement…", failed: "Le dashboard n'a pas répondu.", level: "Niveau",
     backToSearch: "← Chercher dans l'armurerie", copyLink: "Copier le lien", linkCopied: "Lien copié",
     avgItemLevel: "Niveau d'objet moyen", empty: "Vide", itemLevel: n => "Niveau d'objet " + n,
-    origin: { self: "Fabriqué par lui-même", crafted: "Fabriqué", unknown: "Provenance inconnue", loot: "Butin", quest: "Récompense de quête", vendor: "Acheté à un marchand",
+    origin: { self: "Fabriqué par lui-même", crafted: "Fabriqué", unknown: "Acquis avant le suivi", loot: "Butin", quest: "Récompense de quête", vendor: "Acheté à un marchand",
       auction: "Hôtel des ventes (HV)", trade: "Échangé", mail: "Reçu par courrier", craft: "Fabriqué", start: "Équipement de départ", dungeonsim: "Butin de donjon", dungeon: "Butin de donjon", raid: "Butin de raid", guildbank: "Banque de guilde", gift: "Don d’un autre personnage", invasion: "Récompense d’invasion", selfcraft: "Fabriqué par lui-même" }, craftedBy: n => "Fabriqué par " + n, giftFrom: n => "Don de " + n, enchantedBy: n => "Enchanté par " + n,
     enchanting: "Enchanteur", enchSkill: n => "Enchantement " + n, enchFormulas: "Formules qu’aucun entraîneur n’enseigne", enchNoFormula: "Aucune pour l’instant : seulement celles des entraîneurs.",
     enchOrders: "Dernières commandes servies", enchNoOrder: "Aucune commande servie pour l’instant.", enchFor: (e, item, who) => e + " sur " + item + " pour " + who,
-    originHelp: "Provenance : CoA Bots 3.3 note d’où vient une pièce verte ou mieux quand elle est équipée ; celles portées avant restent inconnues.",
+    originHelp: "Provenance : CoA Bots 3.3 note d’où vient une pièce verte ou mieux quand elle est équipée ; celles portées avant disent « Acquis avant le suivi ».",
     enchanted: (n, m) => n + " pièce" + (n > 1 ? "s" : "") + " enchantée" + (n > 1 ? "s" : "") + " sur " + m, enchantedMark: "Enchanté",
     requires: n => "Niveau " + n + " requis", armorValue: n => "Armure : " + n,
     damageRange: (a, b) => "Dégâts : " + a + " - " + b, speed: n => "Vitesse " + n, dps: n => "(" + n + " dégâts par seconde)",
@@ -177,7 +177,7 @@ function shortDate(ts) {
 // "22/11 10:25 equip [Item] · Crafted", "23/11 11:00 enchant Crusader on [Item]".
 function eventLine(e, words) {
   const item = '<b class="gear-name q' + (e.quality || 0) + '">[' + esc(e.name) + "]</b>";
-  const source = e.source === "gift" && e.giver ? words.giftFrom(e.giver) : e.source ? (words.origin || {})[e.source] || e.source : "";
+  const source = e.source === "gift" && e.giver ? words.giftFrom(e.giver) : e.source ? (words.origin || {})[e.source] || e.source : e.kind === "equip" ? (words.origin || {}).unknown || "" : "";
   if (e.kind === "regear") return '<span class="meta">' + esc(shortDate(e.at)) + "</span> " + esc(words.regear(e.count || 0))
     + ' <span class="meta">(' + esc(e.source === "autogear" ? words.autogear : e.source) + ")</span>";
   const what = e.kind === "enchant" ? words.enchantOn(esc(e.enchant || "?"), item) + (e.enchantedBy ? ' <span class="meta">· ' + esc(words.enchantedBy(e.enchantedBy)) + "</span>" : "")
