@@ -469,10 +469,13 @@ document.addEventListener("click", event => {
 function renderRealmChip() {
   const chip = document.getElementById("realmChip");
   if (!chip) return;
-  const realm = (REALMS || []).find(r => r.key === REALM);
-  chip.hidden = !REALMS || REALMS.length < 2 || PAGE === "realms";
+  // A server with one realm names it too (its realmlist name, "Malfurion"): two such dashboards side by side looked alike.
+  const realm = (REALMS || []).find(r => r.key === REALM) || (REALMS && REALMS.length === 1 ? REALMS[0] : null);
+  const name = realmName(realm) || "";
+  chip.hidden = !REALMS || !name || PAGE === "realms";
   chip.className = "realm-chip mode-" + (realm ? realm.mode : REALM);
-  chip.textContent = realmName(realm);
+  chip.textContent = name;
+  if (name) document.title = name + " – SquidBots";
 }
 
 function sparkline(values, color) {

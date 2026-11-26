@@ -1200,11 +1200,47 @@ def refresh_realms(every=10):
             print("New realm: %s (%s)" % (realm.name, realm.key), flush=True)
 
 
+STATIC_REF = re.compile(r'(href|src)="static/([\w.-]+\.(?:js|css))"')
+
+
+def versioned_page():
+    """index.html with ?v=<the file's hash> on its scripts and style sheet, as the public copy does: a browser that
+    kept the old files (a proxy, a cache before no-store) takes the new ones after an update, no forced reload."""
+    page = open(os.path.join(HERE, "index.html"), encoding="utf-8").read()
+
+    def stamp(match):
+        try:
+            body = open(os.path.join(HERE, "static", match.group(2)), "rb").read()
+        except OSError:
+            return match.group(0)
+        return '%s="static/%s?v=%s"' % (match.group(1), match.group(2), hashlib.sha1(body).hexdigest()[:10])
+    return STATIC_REF.sub(stamp, page).encode("utf-8")
+
+
+_REALMLIST_READ = set()
+
+
+def realmlist_name(ctx):
+    """The CoA realm's name from the auth database's realmlist (the name players see in the realm list), when
+    dashboard.json gives none: a player with one realm sets nothing. Read once; tried again while MySQL is down."""
+    realm = ctx.realm
+    if realm.key != "coa" or SETTINGS.get("realmName") or realm.key in _REALMLIST_READ:
+        return
+    try:
+        rows = mysql("SELECT name FROM %s.realmlist WHERE id = %d" % (ctx.db["auth"], int(realm.id)))
+    except Exception:  # noqa: BLE001  MySQL not up yet: the default name until the next question
+        return
+    _REALMLIST_READ.add(realm.key)
+    if rows and rows[0] and rows[0][0].strip():
+        realm.name = rows[0][0].strip()
+
+
 def realms_overview():
     """GET /api/realms: every realm, its state now, and its figures when they were already read."""
     refresh_realms()
     out = []
     for ctx in CONTEXTS:
+        realmlist_name(ctx)
         state = MONITOR.state(ctx.realm.key)
         points = MONITOR.series(ctx.realm.key).get("points", [])
         out.append(dict(ctx.realm.public(), state=state, worldPort=ctx.realm.world_port, counts=summary(ctx),
@@ -1826,8 +1862,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return
             self._send(open(target, "rb").read(), kind)
         elif path in ("/", "/index.html"):
-            self._send(open(os.path.join(HERE, "index.html"), "rb").read(),
-                       "text/html; charset=utf-8")
+            self._send(versioned_page(), "text/html; charset=utf-8")
         else:
             self.send_error(404)
 

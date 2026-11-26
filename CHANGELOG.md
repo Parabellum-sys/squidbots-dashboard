@@ -16,6 +16,10 @@
   acquired before CoA Bots tracked it, and now says "Acquired before tracking" instead of "Origin unknown".
 - **Coins**: below one gold, a sum with no copper reads "30 s" instead of "30 s 0 c"; the enchanters' gold shows
   "1 g 20 s" below 100 gold instead of a rounded "1 g".
+- **Realm name**: a dashboard with a single realm now names it in its header and in the browser tab ("Malfurion –
+  SquidBots"), read from the realm list of the auth database when dashboard.json gives no name.
+- **Updates show at once**: the page asks its scripts and style sheet with a version mark, so a browser shows the new
+  dashboard after an update without a forced reload.
 - **Living world, Enchanters** (new tab): the realm's top 10 enchanters, Horde and Alliance apart, with their skill, the
   orders they served, the gold those orders paid them and how many formulas they know that no trainer teaches; then
   the 20 latest formulas learned that no trainer teaches, and how (from bags, need roll, daily draw, auction house,

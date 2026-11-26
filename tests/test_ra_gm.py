@@ -374,6 +374,33 @@ class EnchantersTest(unittest.TestCase):
         self.assertEqual((got["horde"][0]["orders"], got["horde"][0]["fees"]), (512, 12345678))
         self.assertFalse(any("GROUP BY enchanter" in q for q in asked))
 
+    def test_page_versions_its_static_files(self):
+        import hashlib, os, squidbots
+        page = squidbots.versioned_page().decode("utf-8")
+        body = open(os.path.join(squidbots.HERE, "static", "dashboard.js"), "rb").read()
+        self.assertIn('src="static/dashboard.js?v=%s"' % hashlib.sha1(body).hexdigest()[:10], page)
+        self.assertIn('href="static/dashboard.css?v=', page)
+        self.assertNotIn('src="static/vivant.js"', page)
+
+    def test_realm_name_from_realmlist(self):
+        import squidbots
+        realm = type("R", (), {"key": "coa", "id": 5, "name": "Conquest of Azeroth"})()
+        ctx = type("C", (), {"realm": realm, "db": {"auth": "acore_auth"}})()
+        asked = []
+        old_mysql, old_name = squidbots.mysql, squidbots.SETTINGS.pop("realmName", None)
+        squidbots.mysql = lambda sql: asked.append(sql) or [["Malfurion"]]
+        squidbots._REALMLIST_READ.discard("coa")
+        try:
+            squidbots.realmlist_name(ctx)
+            squidbots.realmlist_name(ctx)
+        finally:
+            squidbots.mysql = old_mysql
+            if old_name:
+                squidbots.SETTINGS["realmName"] = old_name
+            squidbots._REALMLIST_READ.discard("coa")
+        self.assertEqual(realm.name, "Malfurion")
+        self.assertEqual(asked, ["SELECT name FROM acore_auth.realmlist WHERE id = 5"])
+
     def test_older_server_waits(self):
         got, _ = self.ranking([])
         self.assertEqual((got["orders"], got["journal"], got["feed"]), (False, False, []))
