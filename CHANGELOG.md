@@ -20,6 +20,8 @@
   SquidBots"), read from the realm list of the auth database when dashboard.json gives no name.
 - **Updates show at once**: the page asks its scripts and style sheet with a version mark, so a browser shows the new
   dashboard after an update without a forced reload.
+- **General loot, gear only**: a find with no item level (an event or quest object such as The "Kodo Egg", which the
+  realm's data marks quality 6) no longer shows under "Epic and better".
 - **Living world, Enchanters** (new tab): the realm's top 10 enchanters, Horde and Alliance apart, with their skill, the
   orders they served, the gold those orders paid them and how many formulas they know that no trainer teaches; then
   the 20 latest formulas learned that no trainer teaches, and how (from bags, need roll, daily draw, auction house,

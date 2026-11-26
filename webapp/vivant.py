@@ -518,13 +518,19 @@ def keep_loot(rows, new, keep=LOOT_KEEP):
     return out
 
 
+def gear_find(row):
+    """A find with an item level: gear, a bag, a recipe. Item level 0 is no equipment (an event or quest object such as
+    The "Kodo Egg", whose quality 6 put it under "Epic and better"): left out of the general loot (the user 26/11)."""
+    return int(row.get("ilvl") or 0) > 0
+
+
 def loot_lines(data):
     """The finds of a piece of BotLoot.log, oldest first ("where": dungeon, raid, world; a line without " map ..." is the
     world's, or an older module's)."""
     rows = []
     for line in data.decode("utf-8", errors="replace").splitlines():
         row = loot_line(line) if " looted " in line else None
-        if row:
+        if row and gear_find(row):
             row["where"] = row.get("kind") or "world"
             rows.append(row)
     return rows
@@ -561,7 +567,7 @@ class LootJournal:
         try:
             with open(store, encoding="utf-8") as handle:
                 saved = json.load(handle)
-            self.at, self.rows = int(saved["at"]), list(saved["rows"])
+            self.at, self.rows = int(saved["at"]), [row for row in saved["rows"] if gear_find(row)]
         except (OSError, ValueError, KeyError, TypeError):
             self.at, self.rows = None, []
 

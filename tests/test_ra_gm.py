@@ -374,6 +374,18 @@ class EnchantersTest(unittest.TestCase):
         self.assertEqual((got["horde"][0]["orders"], got["horde"][0]["fees"]), (512, 12345678))
         self.assertFalse(any("GROUP BY enchanter" in q for q in asked))
 
+    def test_loot_leaves_out_item_level_0(self):
+        import json, os, tempfile
+        from webapp import vivant
+        egg = '2026-11-26 18:00:00 Brancas (class 26 level 8) looted The "Kodo Egg" (450886) quality 6 ilvl 0 x1'
+        mask = '2026-11-26 18:01:00 Brancas (class 26 level 8) looted Red Defias Mask (7997) quality 3 ilvl 15 x1'
+        rows = vivant.loot_lines((egg + "\n" + mask + "\n").encode("utf-8"))
+        self.assertEqual([r["itemId"] for r in rows], [7997])
+        with tempfile.TemporaryDirectory() as folder:
+            store = os.path.join(folder, "vivant-loot.json")
+            json.dump({"at": 0, "rows": [dict(vivant.loot_line(egg), where="world"), dict(rows[0])]}, open(store, "w"))
+            self.assertEqual([r["itemId"] for r in vivant.LootJournal(store).rows], [7997])
+
     def test_page_versions_its_static_files(self):
         import hashlib, os, squidbots
         page = squidbots.versioned_page().decode("utf-8")
