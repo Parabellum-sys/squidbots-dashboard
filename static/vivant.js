@@ -727,7 +727,8 @@ document.addEventListener("change", event => {
   renderVivant();
 });
 // Whole gold pieces: a ranking reads "853 g", not "853 g 12 s 40 c" on two lines.
-const goldOnly = c => c == null ? "–" : c < 10000 ? coins(c) : '<span class="coin g">' + num(Math.round(c / 10000)) + "</span>";
+// Whole gold from 100 gold up; below, the coins (1 g 20 s, not a rounded "1 g").
+const goldOnly = c => c == null ? "–" : c < 1000000 ? coins(c) : '<span class="coin g">' + num(Math.round(c / 10000)) + "</span>";
 function vivantEnchanters(body, w) {
   const d = VIVANT.enchanters, e = w.ench;
   const classes = (typeof LAST !== "undefined" && LAST && LAST.classNames) || {};

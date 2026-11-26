@@ -109,7 +109,7 @@ const ago = ts => {
 const coins = copper => {
   const g = Math.floor(copper / 10000), s = Math.floor(copper / 100) % 100, c = copper % 100;
   return (g ? '<span class="coin g">' + num(g) + "</span>" : "") + (s || g ? '<span class="coin s">' + s + "</span>" : "") +
-    (!g ? '<span class="coin c">' + c + "</span>" : "");
+    (!g && (c || !s) ? '<span class="coin c">' + c + "</span>" : "");   // 30 silver, not "30 s 0 c"
 };
 const QUALITY_COLORS = ["#9d9d9d", "#eee2c6", "#1eff00", "#3b8cff", "#b36df2", "#ff8a1e", "#e6cc80", "#00ccff"];
 const RACES = { 1: "Human", 2: "Orc", 3: "Dwarf", 4: "Night Elf", 5: "Undead", 6: "Tauren", 7: "Gnome", 8: "Troll",

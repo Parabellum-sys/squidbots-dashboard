@@ -14,6 +14,8 @@
   3.3.1 also received by mail, traded, taken from the guild bank, an invasion reward or a gift from another
   character of the same player ("Gift from <name>"). "Looted" now means the open world. A piece with no origin was
   acquired before CoA Bots tracked it, and now says "Acquired before tracking" instead of "Origin unknown".
+- **Coins**: below one gold, a sum with no copper reads "30 s" instead of "30 s 0 c"; the enchanters' gold shows
+  "1 g 20 s" below 100 gold instead of a rounded "1 g".
 - **Living world, Enchanters** (new tab): the realm's top 10 enchanters, Horde and Alliance apart, with their skill, the
   orders they served, the gold those orders paid them and how many formulas they know that no trainer teaches; then
   the 20 latest formulas learned that no trainer teaches, and how (from bags, need roll, daily draw, auction house,
