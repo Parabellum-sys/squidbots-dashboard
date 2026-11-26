@@ -22,7 +22,7 @@ const VIVANT_WORDS = {
       how: { bags: "from its bags", drawn: "daily draw", auction: "Auction House (AH)", vendor: "vendor", need: "need roll" },
       formulas: n => n + " formulas no trainer teaches", feedMin: { 0: "Every quality", 3: "Blue and better" }, wait: "Waiting for the first reading of the realm's enchanters.", error: "The enchanters could not be read" },
     enchTitle: "Enchanters, last hour", enchOnline: "Online", enchTries: "Tries", enchPut: "Enchantments put on", enchDe: "Items disenchanted",
-    enchWhy: "Nothing put on", enchNone: "No enchanters line in CoaBots.log yet (once an hour).",
+    enchWhy: "Nothing put on: ", enchNone: "No enchanters line in CoaBots.log yet (once an hour).",
     enchReasons: { noRecipe: "no recipe", noRod: "no rod", noReagent: "no reagent", noGold: "no gold", noGain: "no gain" },
     progress: "Progression", maxLevel: "Highest level", maxSince: t => "since " + t, medianLevel: "Median level, random bots", dungeonsToday: "Dungeon runs today",
     bgPlayed: "Battlegrounds today", enchantsHour: "Enchantments, last hour", botsGold: "Bots' gold", auctionsNow: "Auctions",
@@ -120,7 +120,7 @@ const VIVANT_WORDS = {
       how: { bags: "de ses sacs", drawn: "tirage du jour", auction: "Hôtel des ventes (HV)", vendor: "vendeur", need: "jet de besoin" },
       formulas: n => n + " formules qu’aucun entraîneur n’enseigne", feedMin: { 0: "Toutes qualités", 3: "Bleu et mieux" }, wait: "En attente de la première lecture des enchanteurs du royaume.", error: "Les enchanteurs n’ont pas pu être lus" },
     enchTitle: "Enchanteurs, dernière heure", enchOnline: "En ligne", enchTries: "Essais", enchPut: "Enchantements posés", enchDe: "Objets désenchantés",
-    enchWhy: "Rien posé", enchNone: "Pas encore de ligne enchanters dans CoaBots.log (une par heure).",
+    enchWhy: "Rien posé : ", enchNone: "Pas encore de ligne enchanters dans CoaBots.log (une par heure).",
     enchReasons: { noRecipe: "pas de recette", noRod: "pas de bâtonnet", noReagent: "pas de composant", noGold: "pas d’or", noGain: "pas de gain" },
     progress: "Progression", maxLevel: "Niveau le plus haut", maxSince: t => "depuis " + t, medianLevel: "Niveau médian, bots aléatoires", dungeonsToday: "Donjons du jour",
     bgPlayed: "Champs de bataille du jour", enchantsHour: "Enchantements, dernière heure", botsGold: "Or des bots", auctionsNow: "Enchères",
@@ -763,7 +763,7 @@ function enchantersCard(w) {
   const why = Object.keys(w.enchReasons).filter(k => e[k]).map(k => w.enchReasons[k] + " " + num(e[k])).join(", ");
   return '<section class="card"><h2>' + esc(w.enchTitle) + '</h2><p class="meta">' + esc(w.hourlyAt(hhmm(e.at))) + "</p>" +
     vivantFigures([[w.enchOnline, num(e.online), ""], [w.enchTries, num(e.tries), ""], [w.enchPut, num(e.enchanted), ""], [w.enchDe, num(e.disenchanted), ""]]) +
-    (why ? '<p class="meta">' + esc(w.enchWhy) + " : " + esc(why) + "</p>" : "") + "</section>";
+    (why ? '<p class="meta">' + esc(w.enchWhy) + esc(why) + "</p>" : "") + "</section>";
 }
 
 // General loot: every find of BotLoot.log in one place (the Chat page's notable finds moved here, the user 24/11).
