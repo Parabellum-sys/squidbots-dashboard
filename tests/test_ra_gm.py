@@ -98,6 +98,9 @@ class RealmsTest(unittest.TestCase):
         self.assertEqual((wildcard.bot_like, wildcard.db["characters"], wildcard.ra_port), ("RNDWC%", "acore_characters_wildcard", 3543))
         self.assertTrue(wildcard.file("perf.json").startswith(os.path.join(here, "data", "wildcard")))
         self.assertEqual(coa.file("history.json"), os.path.join(here, "history.json"))
+        # An instance bound to its realm (a showcase): the repack's other realms are neither listed nor served.
+        self.assertEqual([r.key for r in realms.discover(root, {"realmId": 6, "realmName": "Stonewake"}, here, coa)], ["coa"])
+        self.assertEqual([r.key for r in realms.discover(root, {"realmName": "Stonewake"}, here, coa)], ["coa"])
 
     def test_ports_never_the_coa_realms(self):
         root, here = tempfile.mkdtemp(), tempfile.mkdtemp()

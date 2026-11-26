@@ -941,3 +941,6 @@ details.fold[open] > summary { margin-bottom: 8px; }
 .sheet-events li { padding: 3px 0; border-bottom: 1px solid var(--border, rgba(127,127,127,.2)); }
 .sheet-events li:last-child { border-bottom: 0; }
 td.nowrap { white-space: nowrap; }
+/* Armory: the gold now, beside the stats' title */
+.stats-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.stats-gold { font-size: 14px; font-weight: 600; white-space: nowrap; text-transform: none; letter-spacing: 0; }

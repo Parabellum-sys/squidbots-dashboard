@@ -22,6 +22,12 @@
   dashboard after an update without a forced reload.
 - **General loot, gear only**: a find with no item level (an event or quest object such as The "Kodo Egg", which the
   realm's data marks quality 6) no longer shows under "Epic and better".
+- **A dashboard bound to its realm**: with "realmId" or "realmName" in dashboard.json, the dashboard lists and serves
+  that realm only, whatever ?realm= or the realm picked last asks (two showcase dashboards on one server showed the
+  same realm). A player's dashboard, with the launcher's realms, is unchanged.
+- **Armory sheet**: the character's gold sits at the top, beside the stats; "Latest changes" moves up beside the
+  professions; the Gold card below keeps the 90-day curve. Achievements show for a player's character only, at the
+  bottom: the core keeps none for bots.
 - **Living world, Enchanters** (new tab): the realm's top 10 enchanters, Horde and Alliance apart, with their skill, the
   orders they served, the gold those orders paid them and how many formulas they know that no trainer teaches; then
   the 20 latest formulas learned that no trainer teaches, and how (from bags, need roll, daily draw, auction house,

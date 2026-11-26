@@ -115,10 +115,16 @@ def _port(*values):
     return 0
 
 
+def bound(settings):
+    """dashboard.json names its realm ("realmId" or "realmName"): an instance for that realm alone (a showcase beside
+    another one on the same repack), which never lists nor serves the repack's other realms, whatever ?realm= asks."""
+    return bool(settings.get("realmId") or settings.get("realmName"))
+
+
 def discover(root, settings, here, coa):
     """[Realm] of this server, the CoA realm first. `coa` is the CoA realm as dashboard.json describes it."""
     realms = [coa]
-    if settings.get("realms") is False:
+    if settings.get("realms") is False or bound(settings):
         return realms
     folder = os.path.join(root or "", "Royaumes")
     try:

@@ -1183,7 +1183,7 @@ REALMS_LOOKED = [time.time()]
 
 def refresh_realms(every=10):
     """Add the realms the launcher created since the dashboard started (Royaumes/<key>), without a restart."""
-    if SETTINGS.get("realms") is False:
+    if SETTINGS.get("realms") is False or realms.bound(SETTINGS):
         return
     with REALMS_LOCK:
         if time.time() - REALMS_LOOKED[0] < every:

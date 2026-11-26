@@ -248,8 +248,13 @@ async function renderCharacter(name, popup) {
   const achievements = earned.latest.length ? '<ul class="events">' + earned.latest.map(a =>
     '<li><span class="dot live"></span><span><b>' + esc(a.name) + '</b><br><span class="meta">' + esc(sheetDate(a.at))
     + "</span></span></li>").join("") + "</ul>" : '<p class="empty">' + esc(words.noAchievements) + "</p>";
-  const gold = '<section class="card"><h2>' + esc(words.gold) + '</h2><p class="sheet-gold">' + coins(data.money || 0)
-    + ' <span class="meta">' + esc(words.goldNow) + "</span></p>" + goldCurve(data.moneyDays || [], words) + "</section>";
+  // The gold now sits at the top, beside the stats (the user 26/11); the card below keeps the 90-day curve.
+  const goldNow = '<span class="stats-gold" title="' + esc(words.goldNow) + '">' + coins(data.money || 0) + "</span>";
+  const gold = '<section class="card"><h2>' + esc(words.gold) + "</h2>" + goldCurve(data.moneyDays || [], words) + "</section>";
+  // CoA's core keeps no achievements for bots (CoaStatusFile.cpp): the card is a player's only, at the bottom.
+  const achievementsCard = data.bot ? "" : '<section class="card"><h2>' + esc(words.achievements) + ' <span class="sub">'
+    + esc(words.earned(num(earned.count))) + (earned.points === null ? "" : " · " + esc(words.points(num(earned.points))))
+    + "</span></h2>" + achievements + "</section>";
   const events = data.events ? '<section class="card"><h2>' + esc(words.events) + "</h2>" + (data.events.rows.length
     ? '<ul class="sheet-events">' + data.events.rows.map(e => "<li>" + eventLine(e, words) + "</li>").join("") + "</ul>"
     : '<p class="empty">' + esc(words.noEvents) + "</p>")
@@ -270,16 +275,15 @@ async function renderCharacter(name, popup) {
       + (data.bot && data.online ? '<button class="btn small" type="button" data-sheet-see>' + esc(words.seeOnMap) + "</button>" : "")
     + "</div>"
     + '<section class="card doll"><div class="doll-side">' + DOLL_LEFT.map(s => tile(s, "left")).join("") + "</div>"
-      + '<div class="doll-middle"><h3>' + esc(words.statsTitle) + "</h3>" + stats + '<p class="meta">'
+      + '<div class="doll-middle"><h3 class="stats-head"><span>' + esc(words.statsTitle) + "</span>" + goldNow + "</h3>" + stats + '<p class="meta">'
       + esc(data.stats.source === "saved" ? words.statsSaved : words.statsGear) + "</p></div>"
       + '<div class="doll-side right">' + DOLL_RIGHT.map(s => tile(s, "right")).join("") + "</div>"
       + '<div class="doll-bottom">' + DOLL_BOTTOM.map(s => tile(s, "left")).join("") + "</div></section>"
     + '<p class="meta">' + esc(words.originHelp) + "</p>"
     + '<div class="grid two"><section class="card"><h2>' + esc(words.professions) + "</h2>" + skills + "</section>"
-      + '<section class="card"><h2>' + esc(words.achievements) + ' <span class="sub">' + esc(words.earned(num(earned.count)))
-      + (earned.points === null ? "" : " · " + esc(words.points(num(earned.points)))) + "</span></h2>" + achievements
-      + "</section></div>"
-    + '<div class="grid two">' + gold + events + "</div>" + enchanterPart(data.enchanting, words)
+      + events + "</div>"
+    + enchanterPart(data.enchanting, words)
+    + (achievementsCard ? '<div class="grid two">' + gold + achievementsCard + "</div>" : gold)
     + (popup ? "" : armoryHow("sheet")) + '<div class="item-tip" hidden></div>';
 
   const copy = host.querySelector("[data-sheet-copy]");
