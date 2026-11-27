@@ -107,6 +107,34 @@ class RealmsTest(unittest.TestCase):
         self.assertEqual((showcase.world_port, showcase.ra_port), (8185, 3543))
         self.assertEqual(showcase.pid_file, os.path.join(place, ".state.json"))
 
+    def test_bound_to_a_folder_without_realm_json(self):
+        """Stonewake on the showcase: Royaumes/stonewake added by hand (configs, Logs, no realm.json), with the same
+        world port saved as Reborn's. Its key comes from its logs' folder, never from a port."""
+        root, here = tempfile.mkdtemp(), tempfile.mkdtemp()
+        for key, port, ra_port, saved in (("reborn", 20430, 20431, '{"id": 3, "worldPort": 20430}'), ("stonewake", 20430, 20432, None)):
+            place = os.path.join(root, "Royaumes", key)
+            os.makedirs(os.path.join(place, "configs", "modules"))
+            with open(os.path.join(place, "configs", "worldserver.conf"), "w") as handle:
+                handle.write("WorldServerPort = %d\nRa.Port = %d\n" % (port, ra_port))
+            if saved:
+                with open(os.path.join(place, "realm.json"), "w") as handle:
+                    handle.write(saved)
+        db = {"auth": "a", "characters": "c", "world": "w"}
+        logs = os.path.join(root, "Royaumes", "stonewake", "Logs", "CoaBots.log")
+        stonewake = realms.Realm("coa", 6, "Stonewake", dict(db), root, root, [], here, "rndbot", here=here)
+        found = realms.discover(root, {"realmId": 6, "realmName": "Stonewake", "coaLog": logs}, here, stonewake)
+        self.assertEqual([r.key for r in found], ["coa"])
+        self.assertEqual((stonewake.world_port, stonewake.ra_port), (20430, 20432))     # its own conf, not Reborn's
+        self.assertEqual(stonewake.pid_file, os.path.join(root, "Royaumes", "stonewake", ".state.json"))
+        # "realmKey" names the folder too; "worldPort" and "raPort" in dashboard.json come first.
+        other = realms.Realm("coa", 6, "Stonewake", dict(db), root, root, [], here, "rndbot", here=here)
+        realms.discover(root, {"realmId": 6, "realmKey": "stonewake", "worldPort": 20999, "raPort": 20998}, here, other)
+        self.assertEqual((other.world_port, other.ra_port), (20999, 20998))
+        # Without a key nor a realm.json with its id: nothing found, nothing taken from Reborn.
+        lost = realms.Realm("coa", 6, "Stonewake", dict(db), root, root, [], here, "rndbot", here=here)
+        realms.discover(root, {"realmId": 6, "realmName": "Stonewake"}, here, lost)
+        self.assertEqual(lost.world_port, 0)
+
     def test_world_without_record_found_by_its_port(self):
         from webapp import monitor, procinfo
         realm = type("R", (), {"key": "coa", "world_port": 8185, "pid": lambda self: 0})()

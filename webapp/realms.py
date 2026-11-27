@@ -124,18 +124,53 @@ def bound(settings):
 def discover(root, settings, here, coa):
     """[Realm] of this server, the CoA realm first. `coa` is the CoA realm as dashboard.json describes it."""
     realms = [coa]
+    if bound(settings):
+        bind_state(root, settings, here, coa)
+        return realms
     if settings.get("realms") is False:
         return realms
-    if bound(settings):
-        # A showcase instance is the CoA realm in name only: its world is often one of the launcher's realms (Malfurion,
-        # Royaumes\living). Its state comes from that realm's record and ports, or the page read a stopped world.
+    return realms + launcher_realms(root, here, coa)
+
+
+ROYAUMES_KEY = re.compile(r"[\\/]Royaumes[\\/]([a-z][a-z0-9_-]*)[\\/]", re.I)
+
+
+def bound_key(settings):
+    """The launcher folder (Royaumes\\<key>) a bound instance shows: "realmKey" in dashboard.json, else the folder its
+    logs are read from (coaLog, lootLog, chatLog under Royaumes\\<key>\\Logs). Never guessed from a port: two realms may
+    have saved the same one (Reborn and Stonewake on the showcase)."""
+    key = str(settings.get("realmKey") or "").strip().lower()
+    if KEY.match(key):
+        return key
+    for name in ("coaLog", "lootLog", "chatLog"):
+        found = ROYAUMES_KEY.search(str(settings.get(name) or ""))
+        if found and KEY.match(found.group(1).lower()):
+            return found.group(1).lower()
+    return ""
+
+
+def bind_state(root, settings, here, coa):
+    """A showcase instance is the CoA realm in name only: its world is often one of the launcher's realms (Malfurion,
+    Royaumes\\living), or a folder added by hand without realm.json (Stonewake). Its server state (ports, pid record)
+    comes, in order, from dashboard.json ("worldPort", "raPort"), from that folder's worldserver.conf, then from the
+    launcher realm with the same id. Before, it read the repack's CoA realm and said "server stopped"."""
+    key = bound_key(settings)
+    world, ra_port, pid_file = 0, 0, None
+    if key:
+        place = os.path.join(root or "", "Royaumes", key)
+        conf = os.path.join(place, "configs", "worldserver.conf")
+        world, ra_port = _port(conf_value(conf, "WorldServerPort")), _port(conf_value(conf, "Ra.Port"))
+        pid_file = os.path.join(place, ".state.json")
+    if not world:
         wanted = str(settings.get("realmName") or "").lower()
         for other in launcher_realms(root, here, coa):
             if (settings.get("realmId") and other.id == coa.id) or (not settings.get("realmId") and other.name.lower() == wanted):
-                coa.world_port, coa.ra_port, coa.pid_file = other.world_port, other.ra_port, other.pid_file
+                world, ra_port, pid_file = other.world_port, other.ra_port, other.pid_file
                 break
-        return realms
-    return realms + launcher_realms(root, here, coa)
+    coa.world_port = _port(settings.get("worldPort"), world)
+    coa.ra_port = _port(settings.get("raPort"), ra_port, coa.ra_port)
+    if pid_file:
+        coa.pid_file = pid_file
 
 
 def launcher_realms(root, here, coa):
