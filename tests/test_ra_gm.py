@@ -101,6 +101,25 @@ class RealmsTest(unittest.TestCase):
         # An instance bound to its realm (a showcase): the repack's other realms are neither listed nor served.
         self.assertEqual([r.key for r in realms.discover(root, {"realmId": 6, "realmName": "Stonewake"}, here, coa)], ["coa"])
         self.assertEqual([r.key for r in realms.discover(root, {"realmName": "Stonewake"}, here, coa)], ["coa"])
+        # ...and its state comes from the launcher realm it shows (Malfurion = Royaumes/living): ports and pid record.
+        showcase = realms.Realm("coa", 2, "Darkmoon", dict(coa.db), root, root, [], here, "rndbot", here=here)
+        self.assertEqual([r.key for r in realms.discover(root, {"realmId": 2, "realmName": "Darkmoon"}, here, showcase)], ["coa"])
+        self.assertEqual((showcase.world_port, showcase.ra_port), (8185, 3543))
+        self.assertEqual(showcase.pid_file, os.path.join(place, ".state.json"))
+
+    def test_world_without_record_found_by_its_port(self):
+        from webapp import monitor, procinfo
+        realm = type("R", (), {"key": "coa", "world_port": 8185, "pid": lambda self: 0})()
+        saved = procinfo.listeners, procinfo.path_of
+        procinfo.listeners = lambda: {8185: 4242, 3306: 77}
+        procinfo.path_of = lambda pid: "D:/x/Core/worldserver.exe" if pid == 4242 else "D:/x/mysql/bin/mysqld.exe"
+        try:
+            watch = monitor.Monitor.__new__(monitor.Monitor)
+            watch.coa_exe, watch.root = "", "D:/elsewhere"
+            self.assertEqual(watch._pid(realm, set()), 4242)
+            self.assertEqual(watch._pid(realm, {4242}), 0)    # a world another realm claims is never this one's
+        finally:
+            procinfo.listeners, procinfo.path_of = saved
 
     def test_ports_never_the_coa_realms(self):
         root, here = tempfile.mkdtemp(), tempfile.mkdtemp()

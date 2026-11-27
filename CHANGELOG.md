@@ -24,7 +24,10 @@
   realm's data marks quality 6) no longer shows under "Epic and better".
 - **A dashboard bound to its realm**: with "realmId" or "realmName" in dashboard.json, the dashboard lists and serves
   that realm only, whatever ?realm= or the realm picked last asks (two showcase dashboards on one server showed the
-  same realm). A player's dashboard, with the launcher's realms, is unchanged.
+  same realm). A player's dashboard, with the launcher's realms, is unchanged. Its server state (running, memory, uptime) comes
+  from the launcher realm it shows (same id): before, it read the repack's CoA realm and said "server stopped".
+- **Server state without the launcher's record**: a world started by hand or by a script is found by its world port,
+  so its memory and CPU show.
 - **Armory sheet**: the character's gold sits at the top, beside the stats; "Latest changes" moves up beside the
   professions; the Gold card below keeps the 90-day curve. Achievements show for a player's character only, at the
   bottom: the core keeps none for bots.

@@ -120,6 +120,11 @@ class Monitor:
         pid = realm.pid()
         if pid and procinfo.path_of(pid).lower().endswith("worldserver.exe") and (realm.key != "coa" or pid not in others):
             return pid
+        # No record (a world started by hand or by a script): the worldserver listening on the realm's world port.
+        if realm.world_port:
+            pid = procinfo.listeners().get(realm.world_port, 0)
+            if pid and pid not in others and procinfo.path_of(pid).lower().endswith("worldserver.exe"):
+                return pid
         if realm.key != "coa":
             return 0
         # Every realm runs the same worldserver.exe: the CoA realm never takes a world another realm recorded, or one

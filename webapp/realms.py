@@ -124,8 +124,23 @@ def bound(settings):
 def discover(root, settings, here, coa):
     """[Realm] of this server, the CoA realm first. `coa` is the CoA realm as dashboard.json describes it."""
     realms = [coa]
-    if settings.get("realms") is False or bound(settings):
+    if settings.get("realms") is False:
         return realms
+    if bound(settings):
+        # A showcase instance is the CoA realm in name only: its world is often one of the launcher's realms (Malfurion,
+        # Royaumes\living). Its state comes from that realm's record and ports, or the page read a stopped world.
+        wanted = str(settings.get("realmName") or "").lower()
+        for other in launcher_realms(root, here, coa):
+            if (settings.get("realmId") and other.id == coa.id) or (not settings.get("realmId") and other.name.lower() == wanted):
+                coa.world_port, coa.ra_port, coa.pid_file = other.world_port, other.ra_port, other.pid_file
+                break
+        return realms
+    return realms + launcher_realms(root, here, coa)
+
+
+def launcher_realms(root, here, coa):
+    """The launcher's realms (Royaumes\\<key>), by id."""
+    realms = []
     folder = os.path.join(root or "", "Royaumes")
     try:
         keys = sorted(os.listdir(folder))
@@ -163,8 +178,7 @@ def discover(root, settings, here, coa):
                 disabled=bool(saved.get("disabled")), here=here))
         except ValueError:
             continue
-    realms[1:] = sorted(realms[1:], key=lambda r: r.id)
-    return realms
+    return sorted(realms, key=lambda r: r.id)
 
 
 def own_settings(root, key):
