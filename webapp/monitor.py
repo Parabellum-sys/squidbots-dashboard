@@ -184,9 +184,15 @@ class Monitor:
         and whatever listens on one of their world ports, those of every Royaumes/<key>/realm.json included."""
         pids = {realm.pid() for realm in self.realms if realm.key != "coa"}
         ports = {realm.world_port for realm in self.realms if realm.key != "coa"}
+        # A bound instance (a showcase) took one launcher realm's record for itself (Malfurion: Royaumes/living):
+        # that world is its own, never another realm's.
+        coa = self.realms[0] if self.realms else None
+        own = os.path.normcase(os.path.abspath(coa.pid_file)) if coa is not None and coa.pid_file else ""
         for name in glob.glob(os.path.join(glob.escape(self.root or ""), "Royaumes", "*", "realm.json")):
             saved = _read(name, {})
             if not isinstance(saved, dict):
+                continue
+            if own and os.path.normcase(os.path.abspath(os.path.join(os.path.dirname(name), ".state.json"))) == own:
                 continue
             try:
                 ports.add(int(saved.get("worldPort") or 0))

@@ -135,6 +135,32 @@ class RealmsTest(unittest.TestCase):
         realms.discover(root, {"realmId": 6, "realmName": "Stonewake"}, here, lost)
         self.assertEqual(lost.world_port, 0)
 
+    def test_bound_instance_keeps_its_own_record(self):
+        """Malfurion on the showcase: the instance took Royaumes/living's .state.json; its pid is not "another realm's"."""
+        from webapp import monitor, procinfo
+        root = tempfile.mkdtemp()
+        place = os.path.join(root, "Royaumes", "living")
+        os.makedirs(place)
+        with open(os.path.join(place, "realm.json"), "w") as handle:
+            handle.write('{"id": 5, "worldPort": 20440}')
+        with open(os.path.join(place, ".state.json"), "w") as handle:
+            handle.write('{"pid": 38616}')
+        record = os.path.join(place, ".state.json")
+        realm = type("R", (), {"key": "coa", "world_port": 20440, "pid_file": record, "pid": lambda self: 38616})()
+        saved = procinfo.listeners, procinfo.path_of
+        procinfo.listeners = lambda: {20440: 38616}
+        procinfo.path_of = lambda pid: "D:/x/Core/worldserver.exe"
+        try:
+            watch = monitor.Monitor.__new__(monitor.Monitor)
+            watch.realms, watch.root, watch.coa_exe = [realm], root, ""
+            others = watch._claimed()
+            self.assertNotIn(38616, others)
+            self.assertEqual(watch._pid(realm, others), 38616)
+            realm.pid_file = None            # an instance of the CoA realm itself: living's world stays living's
+            self.assertIn(38616, watch._claimed())
+        finally:
+            procinfo.listeners, procinfo.path_of = saved
+
     def test_world_without_record_found_by_its_port(self):
         from webapp import monitor, procinfo
         realm = type("R", (), {"key": "coa", "world_port": 8185, "pid": lambda self: 0})()
