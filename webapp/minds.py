@@ -27,8 +27,11 @@ KEYS = [
      "Bots answer the players who talk to them with your language model. Off: they keep their usual lines."),
     ("AiPlayerbot.CoaMind.Url", "url", "http://127.0.0.1:11434", None, None, "Ollama address",
      "Where your Ollama listens, http only (the module does not speak https). The default is this machine."),
-    ("AiPlayerbot.CoaMind.Model", "model", "gemma3:4b", None, None, "Model",
+    ("AiPlayerbot.CoaMind.Model", "model", "gemma3n:e4b", None, None, "Model",
      "One of the models your Ollama has (Test lists them); \"name\" finds \"name:latest\". Empty: nothing is called."),
+    ("AiPlayerbot.CoaMind.KeepAliveMinutes", "int", "10", 1, 60, "Free the graphics card after (minutes without a talk)",
+     "The model stays in video memory this long after the last line, then Ollama gives the card back to the game. "
+     "The first line after that reloads it, and a usual line answers that one."),
     ("AiPlayerbot.CoaMind.TimeoutMs", "int", "6000", 1000, 30000, "Longest wait for an answer (ms)",
      "Past this, the bot answers with one of its usual lines instead."),
     ("AiPlayerbot.CoaMind.Workers", "int", "1", 1, 4, "Answers written at once",

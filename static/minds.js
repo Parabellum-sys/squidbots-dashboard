@@ -8,8 +8,8 @@ const MINDS_WORDS = {
     connection: "Connection", address: "Ollama address", test: "Test", testing: "Testing…",
     model: "Model", pickModel: "Test the address to list your models", noModel: "— none: nothing is called —",
     advice: "Pick the model for your graphics card's memory (the game uses it too), then ollama pull <model> where Ollama runs:",
-    tiers: [["8 GB", "gemma3:4b", "2.7 GB loaded, the default"], ["12 GB", "gemma3:12b", "7.5 GB loaded"],
-            ["16 GB or more", "mistral-small", "14 GB loaded, talks best"]],
+    tiers: [["8-12 GB", "gemma3n:e4b", "3.4 GB loaded, the default"], ["16 GB or more", "gemma3:12b", "7.5 GB loaded"],
+            ["Light", "gemma3:4b", "2.7 GB loaded: a 6 GB card or a weaker PC"]],
     notInstalled: m => m + " is not in this Ollama: the usual lines answer alone. ollama pull " + m,
     found: (n, ms) => n + " model" + (n === 1 ? "" : "s") + " found (" + ms + " ms)", noModels: "Ollama answers, but has no model yet: ollama pull <model>",
     notLocal: "This address is not this machine: what the players say to the bots goes to it over your network.",
@@ -42,8 +42,8 @@ const MINDS_WORDS = {
     connection: "Connexion", address: "Adresse d’Ollama", test: "Tester", testing: "Test…",
     model: "Modèle", pickModel: "Teste l’adresse pour lister tes modèles", noModel: "— aucun : rien n’est appelé —",
     advice: "Choisis le modèle selon la mémoire de ta carte graphique (le jeu s’en sert aussi), puis ollama pull <modèle> là où tourne Ollama :",
-    tiers: [["8 Go", "gemma3:4b", "2,7 Go chargé, par défaut"], ["12 Go", "gemma3:12b", "7,5 Go chargé"],
-            ["16 Go et plus", "mistral-small", "14 Go chargé, parle le mieux"]],
+    tiers: [["8-12 Go", "gemma3n:e4b", "3,4 Go chargé, par défaut"], ["16 Go et plus", "gemma3:12b", "7,5 Go chargé"],
+            ["Léger", "gemma3:4b", "2,7 Go chargé : carte de 6 Go ou PC plus faible"]],
     notInstalled: m => m + " n’est pas dans cet Ollama : les phrases habituelles répondent seules. ollama pull " + m,
     found: (n, ms) => n + " modèle" + (n === 1 ? "" : "s") + " trouvé" + (n === 1 ? "" : "s") + " (" + ms + " ms)", noModels: "Ollama répond mais n’a encore aucun modèle : ollama pull <modèle>",
     notLocal: "Cette adresse n’est pas cette machine : ce que les joueurs disent aux bots y part par ton réseau.",
@@ -79,6 +79,7 @@ const MINDS_LABELS_FR = {
   "AiPlayerbot.CoaMind.MemoryDays": "Souvenirs gardés (jours)", "AiPlayerbot.CoaMind.Temperature": "Température",
   "AiPlayerbot.CoaMind.NumPredict": "Réponse la plus longue (tokens)", "AiPlayerbot.CoaMind.NumCtx": "Contexte du modèle (tokens)",
   "AiPlayerbot.CoaMind.LogConversations": "Montrer les conversations ici",
+  "AiPlayerbot.CoaMind.KeepAliveMinutes": "Libérer la carte graphique après (minutes sans conversation)",
 };
 let MINDS = null, MINDS_MODELS = null, MINDS_TEST = null, MINDS_NOTE = null, MINDS_PLAYER = "", MINDS_OFFSET = 0, mindsTimer = null;
 
@@ -134,7 +135,8 @@ function renderMinds() {
     ? '<p class="meta ok">' + esc(test.models.length ? w.found(test.models.length, test.ms) : w.noModels) + "</p>"
       + (test.local ? "" : '<p class="warn">' + esc(w.notLocal) + "</p>")
     : '<p class="warn">' + esc(test.error || "") + "</p>";
-  const others = (MINDS.settings || []).filter(s => !/\.(Url|Model)$/.test(s.key));
+  const others = (MINDS.settings || []).filter(s => !/\.(Url|Model|KeepAliveMinutes)$/.test(s.key));
+  const keepAlive = (MINDS.settings || []).filter(s => /\.KeepAliveMinutes$/.test(s.key));
   const when = !MINDS.console ? w.noConsole : !MINDS.running ? w.stopped : w.whenApplied;
   const connection = '<section class="card"><h2>' + esc(w.connection) + '</h2><p class="meta">' + esc(w.intro) + "</p>"
     + '<div class="mind-row"><label class="mind-field"><b>' + esc(w.address) + '</b><input id="mindUrl" type="text" spellcheck="false" value="'
@@ -146,7 +148,8 @@ function renderMinds() {
     + (missing ? '<p class="warn">' + esc(w.notInstalled(model)) + "</p>" : "")
     + '<p class="meta">' + esc(w.advice) + '</p><div class="mind-row mind-tiers">'
     + w.tiers.map(t => '<button class="btn small' + (same(t[1]) ? " active" : "") + '" type="button" data-mind-tier="' + esc(t[1]) + '" title="'
-      + esc(t[2]) + '"><b>' + esc(t[0]) + "</b> " + esc(t[1]) + "</button>").join("") + "</div></section>";
+      + esc(t[2]) + '"><b>' + esc(t[0]) + "</b> " + esc(t[1]) + "</button>").join("") + "</div>"
+    + (keepAlive.length ? '<div class="mind-grid">' + keepAlive.map(s => mindsField(s, w)).join("") + "</div>" : "") + "</section>";
   const settings = '<section class="card"><h2>' + esc(w.settings) + "</h2>"
     + (MINDS.file ? "" : '<p class="warn">' + esc(w.noFile) + "</p>")
     + '<div class="mind-grid">' + others.map(s => mindsField(s, w)).join("") + "</div>"

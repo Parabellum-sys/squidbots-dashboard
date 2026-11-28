@@ -45,6 +45,8 @@ class UrlTest(unittest.TestCase):
 class SettingsTest(unittest.TestCase):
     def test_bounds_and_kinds(self):
         self.assertEqual(minds.checked("AiPlayerbot.CoaMind.Workers", "9"), ("4", None))
+        self.assertEqual(minds.checked("AiPlayerbot.CoaMind.KeepAliveMinutes", "0"), ("1", None))
+        self.assertEqual(minds.checked("AiPlayerbot.CoaMind.Model", "gemma3n:e4b"), ('"gemma3n:e4b"', None))
         self.assertEqual(minds.checked("AiPlayerbot.CoaMind.TimeoutMs", "5"), ("1000", None))
         self.assertEqual(minds.checked("AiPlayerbot.CoaMind.Temperature", "0.70"), ("0.7", None))
         self.assertEqual(minds.checked("AiPlayerbot.CoaMind.Url", "http://h:1/"), ('"http://h:1"', None))
@@ -53,9 +55,9 @@ class SettingsTest(unittest.TestCase):
         for key, value in (("AiPlayerbot.CoaMind.Enable", "2"), ("AiPlayerbot.CoaMind.Url", "https://h"),
                            ("AiPlayerbot.CoaMind.Model", 'a"b'), ("AiPlayerbot.CoaMind.Workers", "x"), ("Other.Key", "1")):
             self.assertIsNone(minds.checked(key, value)[0], key)
-        self.assertEqual(len(minds.KEYS), 13)
+        self.assertEqual(len(minds.KEYS), 14)
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Enable"][2], "0")      # off unless the player turns it on
-        self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Model"][2], "gemma3:4b")   # contract c3d481fb: an 8 GB card
+        self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Model"][2], "gemma3n:e4b")   # contract 317fed55: 8 to 12 GB cards
 
     def test_write_in_place_and_add_the_missing(self):
         folder = tempfile.mkdtemp()
