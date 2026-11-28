@@ -7,6 +7,8 @@ const MINDS_WORDS = {
       + "Install Ollama and a model on this machine or another one of your network; this page only connects and configures.",
     connection: "Connection", address: "Ollama address", test: "Test", testing: "Testing…",
     model: "Model", pickModel: "Test the address to list your models", noModel: "— none: nothing is called —",
+    advice: "Advised: mistral-small (ollama pull mistral-small). With less than 16 GB of video memory: gemma3:12b.",
+    notInstalled: m => m + " is not in this Ollama: the usual lines answer alone. ollama pull " + m,
     found: (n, ms) => n + " model" + (n === 1 ? "" : "s") + " found (" + ms + " ms)", noModels: "Ollama answers, but has no model yet: ollama pull <model>",
     notLocal: "This address is not this machine: what the players say to the bots goes to it over your network.",
     settings: "Settings", save: "Save", saving: "Saving…", saved: "Saved in playerbots.conf.",
@@ -37,6 +39,8 @@ const MINDS_WORDS = {
       + "Installe Ollama et un modèle sur cette machine ou une autre de ton réseau ; cette page ne fait que la connexion et les réglages.",
     connection: "Connexion", address: "Adresse d’Ollama", test: "Tester", testing: "Test…",
     model: "Modèle", pickModel: "Teste l’adresse pour lister tes modèles", noModel: "— aucun : rien n’est appelé —",
+    advice: "Conseillé : mistral-small (ollama pull mistral-small). Avec moins de 16 Go de mémoire vidéo : gemma3:12b.",
+    notInstalled: m => m + " n’est pas dans cet Ollama : les phrases habituelles répondent seules. ollama pull " + m,
     found: (n, ms) => n + " modèle" + (n === 1 ? "" : "s") + " trouvé" + (n === 1 ? "" : "s") + " (" + ms + " ms)", noModels: "Ollama répond mais n’a encore aucun modèle : ollama pull <modèle>",
     notLocal: "Cette adresse n’est pas cette machine : ce que les joueurs disent aux bots y part par ton réseau.",
     settings: "Réglages", save: "Enregistrer", saving: "Enregistrement…", saved: "Enregistré dans playerbots.conf.",
@@ -115,7 +119,12 @@ function renderMinds() {
   }
   const url = mindsSetting("AiPlayerbot.CoaMind.Url").value || "";
   const model = mindsSetting("AiPlayerbot.CoaMind.Model").value || "";
-  const models = MINDS_MODELS || (model ? [model] : []);
+  // "name" is found as "name:latest" (the module does the same): the option keeps the name the file has, so a Save
+  // does not rewrite it, and a model that is not installed stays chosen, with a warning, instead of falling to "none".
+  const same = m => m === model || m === model + ":latest";
+  const listed = MINDS_MODELS || [];
+  const missing = model && MINDS_MODELS && !listed.some(same);
+  const models = (model && !listed.some(same) ? [model] : []).concat(listed);
   const test = MINDS_TEST;
   const testLine = !test ? "" : test.ok
     ? '<p class="meta ok">' + esc(test.models.length ? w.found(test.models.length, test.ms) : w.noModels) + "</p>"
@@ -128,8 +137,10 @@ function renderMinds() {
     + esc(url) + '" placeholder="http://127.0.0.1:11434"></label><button class="btn" type="button" id="mindTest">' + esc(w.test) + "</button></div>"
     + testLine
     + '<label class="mind-field"><b>' + esc(w.model) + '</b><select id="mindModel"><option value="">' + esc(w.noModel) + "</option>"
-    + models.map(m => '<option value="' + esc(m) + '"' + (m === model ? " selected" : "") + ">" + esc(m) + "</option>").join("")
-    + "</select>" + (MINDS_MODELS ? "" : '<span class="meta">' + esc(w.pickModel) + "</span>") + "</label></section>";
+    + models.map(m => '<option value="' + esc(same(m) ? model : m) + '"' + (same(m) ? " selected" : "") + ">" + esc(m) + "</option>").join("")
+    + "</select>" + (MINDS_MODELS ? "" : '<span class="meta">' + esc(w.pickModel) + "</span>") + "</label>"
+    + (missing ? '<p class="warn">' + esc(w.notInstalled(model)) + "</p>" : "")
+    + '<p class="meta">' + esc(w.advice) + "</p></section>";
   const settings = '<section class="card"><h2>' + esc(w.settings) + "</h2>"
     + (MINDS.file ? "" : '<p class="warn">' + esc(w.noFile) + "</p>")
     + '<div class="mind-grid">' + others.map(s => mindsField(s, w)).join("") + "</div>"

@@ -55,6 +55,7 @@ class SettingsTest(unittest.TestCase):
             self.assertIsNone(minds.checked(key, value)[0], key)
         self.assertEqual(len(minds.KEYS), 13)
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Enable"][2], "0")      # off unless the player turns it on
+        self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Model"][2], "mistral-small")   # contract, bench A of 28/11
 
     def test_write_in_place_and_add_the_missing(self):
         folder = tempfile.mkdtemp()
