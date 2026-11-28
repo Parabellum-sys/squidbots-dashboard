@@ -944,3 +944,17 @@ td.nowrap { white-space: nowrap; }
 /* Armory: the gold now, beside the stats' title */
 .stats-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .stats-gold { font-size: 14px; font-weight: 600; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+/* Minds (CoA Mind) */
+.mind-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 10px 0; }
+.mind-row .mind-field { flex: 1 1 260px; margin: 0; }
+.mind-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px 18px; margin: 8px 0 12px; }
+.mind-field { display: flex; flex-direction: column; gap: 5px; margin: 10px 0; font-size: 13px; }
+.mind-field input, .mind-field select, #mindPlayer { max-width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--hairline);
+  background: rgba(0, 0, 0, .25); color: inherit; font: inherit; }
+.mind-field input[type="number"] { width: 130px; }
+#mindsPage p.warn { color: var(--gold-bright); font-size: 13px; }
+#mindsPage p.ok, #mindsPage .sub.ok { color: var(--good); }
+#mindsPage .sub.bad { color: var(--bad); }
+.mind-figures { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.mind-log li { display: block; padding: 6px 0; border-bottom: 1px solid var(--hairline); font-size: 13px; }
+table.mind-memory td { vertical-align: top; }

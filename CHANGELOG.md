@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.4 (for CoA Bots 3.4, in progress)
+
+- **Minds** (private page): connects the dashboard to CoA Mind, the bots that answer players with a language model
+  you run yourself in Ollama. The page tests the Ollama address (http only) and lists its models, writes the
+  AiPlayerbot.CoaMind.* settings within their bounds (CoA Mind stays off until you turn it on), shows the module's state,
+  and lists what each bot remembers of a player for 30 days, with an Erase button (.coamind forget, through the console).
+  The dashboard never installs Ollama or a model, and the page is never in the public copy.
+
 ## 3.3.1 (for CoA Bots 3.3.1)
 
 - **Armory, gold**: each sheet shows the character's gold, as of its last save, and a small curve of it with one value

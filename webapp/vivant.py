@@ -89,6 +89,7 @@ class Vivant:
         self.lock = threading.Lock()
         self.cache = {}
         self.watched = 0.0
+        self.topics_written = []
         self.wanted = {}        # topic -> when a page last asked for it (the Server page wants world.json only)
         self.asked = 0.0        # last call of get(): the page polls every 15 s while it is shown
         self.resumed = 0.0      # when the watch began again after a pause
@@ -132,6 +133,12 @@ class Vivant:
         with self.lock:
             self._watch(("world",))
 
+    def mind(self):
+        """CoA Mind's mind.json (the Minds page): asked for while the page is open, read beside world.json."""
+        with self.lock:
+            self._watch(("mind",))
+            return self._read("mind")
+
     def live_figures(self):
         """Tick and players from a fresh world.json, for the server monitor; None when stale or absent."""
         with self.lock:
@@ -149,8 +156,10 @@ class Vivant:
         for topic in topics:
             self.wanted[topic] = now
         topics = sorted(t for t, at in self.wanted.items() if now - at < 90)     # every page that looks, together
-        if now - self.watched < WATCH_EVERY or not os.path.isdir(os.path.dirname(self.dir)):
+        # A page that opens with a topic not written yet does not wait WATCH_EVERY s for its file.
+        if (now - self.watched < WATCH_EVERY and set(topics) <= set(self.topics_written))                 or not os.path.isdir(os.path.dirname(self.dir)):
             return
+        self.topics_written = topics
         self.watched = now
         try:
             os.makedirs(self.dir, exist_ok=True)

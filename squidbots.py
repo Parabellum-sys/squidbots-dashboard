@@ -73,7 +73,7 @@ import sys
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import botconfig
-from webapp import gm, market, monitor, procinfo, realms, vivant
+from webapp import gm, market, minds, monitor, procinfo, ra, realms, vivant
 
 
 def find_config_dir():
@@ -1351,8 +1351,8 @@ def public_copy(data):
 PRIVATE_JS = re.compile(r"/\* private:start \*/.*?/\* private:end \*/", re.S)
 PRIVATE_HTML = re.compile(r"<!-- private:start -->.*?<!-- private:end -->", re.S)
 # Nothing of the kind may survive into a public file; publishing stops if one does.
-PRIVATE_LEFT = re.compile(r"/api/|private:(?:start|end)|server\.js|"
-                          r"id=\"(?:settings|feedCard|artPrompt|artPanel|serverPage|marketPage|gmPage)\"")
+PRIVATE_LEFT = re.compile(r"/api/|private:(?:start|end)|server\.js|minds\.js|"
+                          r"id=\"(?:settings|feedCard|artPrompt|artPanel|serverPage|marketPage|gmPage|mindsPage)\"")
 # The server pages' script is private; Living world (public since 24/11, read only) needs only its first helpers:
 # the words (SW), ago, coins, the quality colours and getJson, which end where the server's health begins.
 SERVER_HELPERS = re.compile(r"(const SERVER_WORDS = .*?)/\* -+ server health", re.S)
@@ -1659,6 +1659,35 @@ def _armory_names():
 # The armory (webapp/): character sheets on the dashboard itself (and in the CoA Server Manager, which shows this
 # page), never in the public copy. It reads the same databases with the same mysql client; the DBC names and the
 # icons (local client, else wow.zamimg.com unless "webIcons" is false) are optional extras.
+def minds_payload(ctx, player="", offset=0):
+    """GET /api/minds: CoA Mind's settings, its state file, and a page of the bots' memory (read only)."""
+    out = dict(minds.read_settings(ctx.config_dir), realm=ctx.realm.key, console=GM_ENABLED,
+               running=bool(MONITOR.state(ctx.realm.key).get("running")), launcher=ctx.realm.key != "coa")
+    try:
+        out["status"] = minds.status(ctx.vivant.mind())
+    except Exception:  # noqa: BLE001  no state file: an empty state
+        out["status"] = None
+    days = next((row["value"] for row in out["settings"] if row["key"] == "AiPlayerbot.CoaMind.MemoryDays"), 30)
+    db = dict(ctx.db, playerbots=ctx.db.get("playerbots") or DB.get("playerbots") or "acore_playerbots")
+    try:
+        out["memory"] = minds.memory(mysql, db, time.time(), days, player, offset)
+    except Exception as error:  # noqa: BLE001  CoA Bots before 3.4: no memory table yet
+        out["memory"] = {"rows": [], "more": False, "missing": True, "error": (str(error).splitlines() or [""])[0][:160]}
+    return out
+
+
+def minds_write(ctx, changes):
+    """The Minds page's settings. The CoA realm: its playerbots.conf, in place (the launcher edits it in place too and never
+    writes it again at a start). A launcher realm: its settings.json, which the launcher applies at every start (any key,
+    added when the file lacks it), and its current playerbots.conf so the page and a .coamind reload see it at once."""
+    written, backup, errors = minds.write_settings(ctx.config_dir, changes, os.path.join(CONFIG_BACKUPS, ctx.realm.key))
+    if errors or ctx.realm.key == "coa":
+        return written, backup, errors
+    realms.write_own_settings(ROOT, ctx.realm.key,
+                              {minds.PLAYERBOTS: {key: minds.checked(key, value)[0] for key, value in written.items()}})
+    return written, backup, errors
+
+
 from webapp.armory import BadRequest as ArmoryBadRequest, NotFound as ArmoryNotFound  # noqa: E402
 
 
@@ -1739,6 +1768,34 @@ class Handler(http.server.BaseHTTPRequestHandler):
         query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
         return context((query.get("realm") or ["coa"])[0])
 
+    def _minds(self, ctx, action, body):
+        """The Minds page's buttons: test the address, write the settings, and two console lines (reload, forget)."""
+        if action == "test":
+            self._json(minds.test(body.get("url")))
+            return
+        if action == "settings":
+            written, backup, errors = minds_write(ctx, body.get("changes"))
+            self._json({"errors": errors} if errors else {"written": written, "backup": os.path.basename(backup) if backup else None},
+                       400 if errors else 200)
+            return
+        if action not in ("reload", "forget"):
+            self._json({"error": "unknown action"}, 404)
+            return
+        if not GM_ENABLED:
+            self._json({"error": "The world console is turned off in dashboard.json (gmTools, console)."}, 403)
+            return
+        try:
+            line = ".coamind reload" if action == "reload" else minds.forget_line(body.get("player"), body.get("bot"))
+        except ValueError as error:
+            self._json({"error": str(error)}, 400)
+            return
+        try:
+            answer = ra.command(ROOT, MONITOR._ra_port(ctx.realm), line, timeout=8)
+        except ra.RaError as error:
+            self._json({"error": str(error)}, 502)
+            return
+        self._json({"line": line, "answer": (answer or "").strip()[:500]})
+
     def _body(self):
         length = int(self.headers.get("Content-Length") or 0)
         if length > 65536:
@@ -1791,6 +1848,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             zones = _armory_names()[2] if status == 200 else {}
             for player in payload.get("players") or []:
                 player["zoneName"] = zones.get(player["zone"], "")
+            self._json(payload, status)
+        elif path == "/api/minds":
+            status, payload = answer_or_error(lambda: minds_payload(ctx, first("player") or "", int(first("offset") or 0)))
             self._json(payload, status)
         elif path == "/api/config":
             if not CONFIG_EDIT:
@@ -1896,6 +1956,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return
             status, payload = answer_or_error(lambda: GM.run(ctx, MONITOR._ra_port(ctx.realm), body))
             self._json(payload, status)
+            return
+        if path.startswith("/api/minds/"):
+            if not self._local_only():
+                return
+            try:
+                body = self._body()
+            except ValueError:
+                self._json({"error": "expected a JSON object"}, 400)
+                return
+            self._minds(ctx, path[len("/api/minds/"):], body)
             return
         if path == "/api/art":
             if not self._local_only():
