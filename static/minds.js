@@ -7,7 +7,9 @@ const MINDS_WORDS = {
       + "Install Ollama and a model on this machine or another one of your network; this page only connects and configures.",
     connection: "Connection", address: "Ollama address", test: "Test", testing: "Testing…",
     model: "Model", pickModel: "Test the address to list your models", noModel: "— none: nothing is called —",
-    advice: "Advised: mistral-small (ollama pull mistral-small). With less than 16 GB of video memory: gemma3:12b.",
+    advice: "Pick the model for your graphics card's memory (the game uses it too), then ollama pull <model> where Ollama runs:",
+    tiers: [["8 GB", "gemma3:4b", "2.7 GB loaded, the default"], ["12 GB", "gemma3:12b", "7.5 GB loaded"],
+            ["16 GB or more", "mistral-small", "14 GB loaded, talks best"]],
     notInstalled: m => m + " is not in this Ollama: the usual lines answer alone. ollama pull " + m,
     found: (n, ms) => n + " model" + (n === 1 ? "" : "s") + " found (" + ms + " ms)", noModels: "Ollama answers, but has no model yet: ollama pull <model>",
     notLocal: "This address is not this machine: what the players say to the bots goes to it over your network.",
@@ -39,7 +41,9 @@ const MINDS_WORDS = {
       + "Installe Ollama et un modèle sur cette machine ou une autre de ton réseau ; cette page ne fait que la connexion et les réglages.",
     connection: "Connexion", address: "Adresse d’Ollama", test: "Tester", testing: "Test…",
     model: "Modèle", pickModel: "Teste l’adresse pour lister tes modèles", noModel: "— aucun : rien n’est appelé —",
-    advice: "Conseillé : mistral-small (ollama pull mistral-small). Avec moins de 16 Go de mémoire vidéo : gemma3:12b.",
+    advice: "Choisis le modèle selon la mémoire de ta carte graphique (le jeu s’en sert aussi), puis ollama pull <modèle> là où tourne Ollama :",
+    tiers: [["8 Go", "gemma3:4b", "2,7 Go chargé, par défaut"], ["12 Go", "gemma3:12b", "7,5 Go chargé"],
+            ["16 Go et plus", "mistral-small", "14 Go chargé, parle le mieux"]],
     notInstalled: m => m + " n’est pas dans cet Ollama : les phrases habituelles répondent seules. ollama pull " + m,
     found: (n, ms) => n + " modèle" + (n === 1 ? "" : "s") + " trouvé" + (n === 1 ? "" : "s") + " (" + ms + " ms)", noModels: "Ollama répond mais n’a encore aucun modèle : ollama pull <modèle>",
     notLocal: "Cette adresse n’est pas cette machine : ce que les joueurs disent aux bots y part par ton réseau.",
@@ -140,7 +144,9 @@ function renderMinds() {
     + models.map(m => '<option value="' + esc(same(m) ? model : m) + '"' + (same(m) ? " selected" : "") + ">" + esc(m) + "</option>").join("")
     + "</select>" + (MINDS_MODELS ? "" : '<span class="meta">' + esc(w.pickModel) + "</span>") + "</label>"
     + (missing ? '<p class="warn">' + esc(w.notInstalled(model)) + "</p>" : "")
-    + '<p class="meta">' + esc(w.advice) + "</p></section>";
+    + '<p class="meta">' + esc(w.advice) + '</p><div class="mind-row mind-tiers">'
+    + w.tiers.map(t => '<button class="btn small' + (same(t[1]) ? " active" : "") + '" type="button" data-mind-tier="' + esc(t[1]) + '" title="'
+      + esc(t[2]) + '"><b>' + esc(t[0]) + "</b> " + esc(t[1]) + "</button>").join("") + "</div></section>";
   const settings = '<section class="card"><h2>' + esc(w.settings) + "</h2>"
     + (MINDS.file ? "" : '<p class="warn">' + esc(w.noFile) + "</p>")
     + '<div class="mind-grid">' + others.map(s => mindsField(s, w)).join("") + "</div>"
@@ -224,6 +230,13 @@ document.addEventListener("click", async event => {
     await loadMinds();
     mindsNote(result.errors ? Object.entries(result.errors).map(([k, v]) => k.replace("AiPlayerbot.CoaMind.", "") + ": " + v).join(" · ")
       : result.error || (MINDS.launcher ? w.savedRealm : w.saved));
+  } else if (target.closest("[data-mind-tier]")) {
+    // a tier only chooses the model in the list: Save writes it, like any other change
+    const model = target.closest("[data-mind-tier]").dataset.mindTier, select = document.getElementById("mindModel");
+    const known = [...select.options].find(o => o.value === model || o.textContent === model || o.textContent === model + ":latest");
+    if (known) select.value = known.value;
+    else { select.add(new Option(model, model)); select.value = model; }
+    for (const node of document.querySelectorAll("[data-mind-tier]")) node.classList.toggle("active", node.dataset.mindTier === model);
   } else if (target.id === "mindReload") {
     target.disabled = true;
     const result = await mindsPost("reload");

@@ -947,6 +947,8 @@ td.nowrap { white-space: nowrap; }
 /* Minds (CoA Mind) */
 .mind-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 10px 0; }
 .mind-row .mind-field { flex: 1 1 260px; margin: 0; }
+.mind-tiers .btn { font-family: inherit; text-transform: none; letter-spacing: 0; }
+.mind-tiers .btn.active { box-shadow: 0 0 0 2px var(--gold, #e0b04a); }
 .mind-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px 18px; margin: 8px 0 12px; }
 .mind-field { display: flex; flex-direction: column; gap: 5px; margin: 10px 0; font-size: 13px; }
 .mind-field input, .mind-field select, #mindPlayer { max-width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--hairline);
