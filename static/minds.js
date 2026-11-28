@@ -24,6 +24,8 @@ const MINDS_WORDS = {
     memory: "What the bots remember", memoryHelp: d => "Read only. A memory is forgotten after " + d + " days without meeting. "
       + "Players can also ask a bot to forget them in game (.mind forget, or whisper “forget me”).",
     player: "Player", bot: "Bot", met: "Met", last: "Last time", summary: "What it knows",
+    unchanged: "Nothing changed.", seenOnly: "crossed paths, never talked", bankOnly: "the usual lines answer alone until Ollama answers again",
+    events: { dungeon: "dungeon together", rez: "resurrected", duel_won: "duel won", duel_lost: "duel lost", order: "order" },
     filter: "Player name", show: "Show", all: "All", more: "More", noMemory: "No memory yet.",
     noTable: "No memory table yet: it comes with CoA Bots 3.4.",
     forget: "Erase", forgetAll: "Erase all this player's memories",
@@ -52,6 +54,8 @@ const MINDS_WORDS = {
     memory: "Ce dont les bots se souviennent", memoryHelp: d => "Lecture seule. Un souvenir est oublié après " + d + " jours sans se croiser. "
       + "Un joueur peut aussi demander à un bot de l’oublier en jeu (.mind forget, ou chuchoter « oublie-moi »).",
     player: "Joueur", bot: "Bot", met: "Rencontres", last: "Dernière fois", summary: "Ce qu’il sait",
+    unchanged: "Rien n’a changé.", seenOnly: "croisé, jamais parlé", bankOnly: "les phrases habituelles répondent seules jusqu’à ce qu’Ollama réponde",
+    events: { dungeon: "donjon ensemble", rez: "ressuscité", duel_won: "duel gagné", duel_lost: "duel perdu", order: "commande" },
     filter: "Nom du joueur", show: "Afficher", all: "Tous", more: "Plus", noMemory: "Aucun souvenir pour l’instant.",
     noTable: "Pas encore de table de souvenirs : elle arrive avec CoA Bots 3.4.",
     forget: "Effacer", forgetAll: "Effacer tous les souvenirs de ce joueur",
@@ -142,7 +146,8 @@ function mindsState(w) {
   const fb = s.fallback || {};
   const fbText = Object.keys(fb).filter(k => fb[k]).map(k => (w.causes[k] || k) + " " + num(fb[k])).join(" · ");
   const tiles = [
-    [s.reachable ? w.reachable : w.unreachable, s.pingMs != null ? num(s.pingMs) + w.ms : "–", s.lastError || s.model || ""],
+    [s.reachable ? w.reachable : w.unreachable, s.pingMs != null ? num(s.pingMs) + w.ms : "–",
+      s.reachable ? s.model || "" : (s.lastError ? s.lastError + " · " : "") + w.bankOnly],
     [w.answers, num(s.answers || 0), ""], [w.p50, s.p50 != null ? num(s.p50) + w.ms : "–", ""], [w.p95, s.p95 != null ? num(s.p95) + w.ms : "–", ""],
     [w.queued, num(s.queued || 0), w.refused + " " + num(s.refused || 0)], [w.fallback, num(Object.values(fb).reduce((a, b) => a + (b || 0), 0)), fbText],
     [w.talks, num(s.talks || 0), ""], [w.memories, num(s.memories || 0), ""],
@@ -162,7 +167,9 @@ function mindsMemory(w) {
   const days = m.days || mindsSetting("AiPlayerbot.CoaMind.MemoryDays").value || 30;
   const canErase = MINDS.console && MINDS.running;
   const rows = (m.rows || []).map(r => "<tr><td><b>" + esc(r.player) + "</b></td><td>" + esc(r.bot) + '</td><td class="r">' + num(r.met)
-    + '</td><td class="nowrap">' + esc(ago(r.last)) + "</td><td>" + esc(r.summary) + (r.facts.length ? '<br><span class="meta">' + r.facts.map(esc).join(" · ") + "</span>" : "")
+    + '</td><td class="nowrap">' + esc(ago(r.last)) + "</td><td>" + (r.met ? esc(r.summary) : '<span class="meta">' + esc(w.seenOnly) + "</span>")
+    + (r.facts.length ? '<br><span class="meta">' + r.facts.map(esc).join(" · ") + "</span>" : "")
+    + ((r.events || []).length ? '<br><span class="meta mind-events">' + r.events.map(e => esc((w.events[e.kind] || e.kind) + (e.detail ? " " + e.detail : ""))).join(" · ") + "</span>" : "")
     + "</td><td>" + (canErase ? '<button class="btn small" type="button" data-mind-forget="' + esc(r.player) + '" data-mind-bot="' + esc(r.bot) + '">' + esc(w.forget) + "</button>" : "")
     + "</td></tr>").join("");
   const empty = m.missing ? w.noTable : w.noMemory;
@@ -195,9 +202,11 @@ document.addEventListener("click", async event => {
     renderMinds();
   } else if (target.id === "mindSave") {
     const changes = {};
-    for (const node of document.querySelectorAll("[data-mind]")) changes[node.dataset.mind] = node.value;
-    changes["AiPlayerbot.CoaMind.Url"] = document.getElementById("mindUrl").value;
-    changes["AiPlayerbot.CoaMind.Model"] = document.getElementById("mindModel").value;
+    const edited = (key, value) => { if (String(value).trim() !== String(mindsSetting(key).value ?? "")) changes[key] = value; };
+    for (const node of document.querySelectorAll("[data-mind]")) edited(node.dataset.mind, node.value);
+    edited("AiPlayerbot.CoaMind.Url", document.getElementById("mindUrl").value);
+    edited("AiPlayerbot.CoaMind.Model", document.getElementById("mindModel").value);
+    if (!Object.keys(changes).length) { mindsNote(w.unchanged); return; }
     target.disabled = true;
     mindsNote(w.saving);
     const result = await mindsPost("settings", { changes });

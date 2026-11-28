@@ -94,10 +94,15 @@ class StateAndMemoryTest(unittest.TestCase):
 
         def query(sql):
             asked.append(sql)
-            return [["7", "Bollaine", "3", "Thechicken", "4", "1764300000", "likes fishing", '["a mage", "from Goldshire"]']]
+            return [["7", "Bollaine", "3", "Thechicken", "4", "1764300000", "likes fishing", '["a mage", "from Goldshire"]',
+                     '["dungeon:Deadmines", "order:[Runecloth Bag]", "rez"]'],
+                    ["8", "Kael", "3", "Thechicken", "0", "1764299000", "", "[]", "not json"]]
         got = minds.memory(query, {"playerbots": "acore_playerbots", "characters": "acore_characters"}, 1764300100, 30, "Thechicken")
         self.assertEqual(got["rows"][0], {"bot": "Bollaine", "player": "Thechicken", "met": 4, "last": 1764300000,
-                                          "summary": "likes fishing", "facts": ["a mage", "from Goldshire"]})
+                                          "summary": "likes fishing", "facts": ["a mage", "from Goldshire"],
+                                          "events": [{"kind": "dungeon", "detail": "Deadmines"},
+                                                     {"kind": "order", "detail": "[Runecloth Bag]"}, {"kind": "rez", "detail": ""}]})
+        self.assertEqual((got["rows"][1]["met"], got["rows"][1]["events"]), (0, []))      # crossed, never talked
         self.assertTrue(asked[0].startswith("SELECT"))
         self.assertIn("m.last >= %d" % (1764300100 - 30 * 86400), asked[0])
         self.assertIn("ORDER BY m.last DESC LIMIT 51", asked[0])

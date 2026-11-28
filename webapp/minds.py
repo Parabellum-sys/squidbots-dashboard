@@ -201,19 +201,32 @@ def memory(query, db, now, days, player="", offset=0):
             return {"rows": [], "more": False, "error": "a character's name is letters only"}
         where += " AND p.name = '%s'" % name.replace("'", "")
     rows = query(
-        "SELECT m.bot, b.name, m.player, p.name, m.met, m.last, m.summary, m.facts "
+        "SELECT m.bot, b.name, m.player, p.name, m.met, m.last, m.summary, m.facts, m.events "
         "FROM {pb}.{table} m LEFT JOIN {c}.characters b ON b.guid = m.bot LEFT JOIN {c}.characters p ON p.guid = m.player "
         "WHERE {where} ORDER BY m.last DESC LIMIT {limit} OFFSET {offset}".format(
             pb=db["playerbots"], table=TABLE, c=db["characters"], where=where, limit=PAGE + 1, offset=max(int(offset or 0), 0)))
     out = []
-    for bot, bot_name, guid, player_name, met, last, summary, facts in rows[:PAGE]:
-        try:
-            facts = [str(f) for f in json.loads(facts or "[]")][:5]
-        except ValueError:
-            facts = []
+    for row in rows[:PAGE]:
+        bot, bot_name, guid, player_name, met, last, summary, facts = row[:8]
         out.append({"bot": bot_name or "#%s" % bot, "player": player_name or "#%s" % guid, "met": int(met or 0),
-                    "last": int(last or 0), "summary": summary or "", "facts": facts})
+                    "last": int(last or 0), "summary": summary or "", "facts": _list(facts, 5),
+                    "events": [_event(e) for e in _list(row[8] if len(row) > 8 else None, 10)]})
     return {"rows": out, "more": len(rows) > PAGE, "days": days}
+
+
+def _list(text, most):
+    """A JSON list of strings from the memory table, or [] when it is not one."""
+    try:
+        items = json.loads(text or "[]")
+    except ValueError:
+        return []
+    return [str(item) for item in items][:most] if isinstance(items, list) else []
+
+
+def _event(text):
+    """ "dungeon:Deadmines" -> {"kind": "dungeon", "detail": "Deadmines"}: kinds dungeon, rez, duel_won, duel_lost, order."""
+    kind, _, detail = text.partition(":")
+    return {"kind": kind.strip(), "detail": detail.strip()}
 
 
 def forget_line(player, bot=""):
