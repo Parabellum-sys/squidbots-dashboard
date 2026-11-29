@@ -67,6 +67,7 @@ class Vivant:
         self.journal = LootJournal(ctx.file("vivant-loot.json"))    # the finds kept, read on from where it stopped
         self.trail = trail.ItemTrail(ctx.file("vivant-trail.json"))   # what became of each epic (CoA Economy 3.4)
         self.bonding = {}   # item entry -> item_template.bonding, for the finds that may get an "unknown" badge
+        self.quality = {}   # item entry -> item_template.Quality, for the trails without q= (the summary)
         self.formulas = enchanters.Formulas(query, (getattr(ctx, "db", None) or {}).get("world"), self.dbc)     # the rare enchanting formulas, read once
         self.enchanters = enchanters.Enchanters(ctx, query, self.formulas)          # ranking and feed, every 10 minutes
         self.hourly = (0.0, None)    # (read at, the hourly lines of CoaBots.log): read again every 5 minutes at most
@@ -501,16 +502,21 @@ class Vivant:
         if not items and not self.trail.since:
             return loot
         rows = loot["rows"]
-        wanted = sorted({int(r["itemId"]) for r in rows if int(r.get("quality") or 0) >= 4} - set(self.bonding))
+        wanted = {int(r["itemId"]) for r in rows if int(r.get("quality") or 0) >= 3}
+        wanted |= {int(i["id"]) for i in items.values() if i.get("q") is None}
+        wanted = sorted(wanted - set(self.bonding))
         if wanted and self.query:
             try:
-                for entry, bonding in self.query("SELECT entry, bonding FROM %s.item_template WHERE entry IN (%s)"
-                                                 % (self.ctx.db["world"], ",".join(map(str, wanted)))):
-                    self.bonding[int(entry)] = int(bonding)
-            except Exception:  # noqa: BLE001  without it, no "unknown" badge
+                for start in range(0, len(wanted), 500):
+                    for entry, bonding, quality in self.query(
+                            "SELECT entry, bonding, Quality FROM %s.item_template WHERE entry IN (%s)"
+                            % (self.ctx.db["world"], ",".join(map(str, wanted[start:start + 500])))):
+                        self.bonding[int(entry)], self.quality[int(entry)] = int(bonding), int(quality)
+            except Exception:  # noqa: BLE001  without it, no "unknown" badge and only the q= trails in the summary
                 pass
         found = trail.fates(rows, items, self.trail.since, self.bonding)
-        return dict(loot, rows=[dict(r, fate=found[i]) if i in found else r for i, r in enumerate(rows)], trail=True)
+        return dict(loot, rows=[dict(r, fate=found[i]) if i in found else r for i, r in enumerate(rows)], trail=True,
+                    summary=trail.summary(items, self.quality))
 
 
 # BotLoot.log, written by the bot module when worldserver.conf points "playerbots.loot" at an appender: the bots' finds

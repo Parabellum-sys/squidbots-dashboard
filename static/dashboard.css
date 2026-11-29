@@ -965,3 +965,4 @@ table.mind-memory td { vertical-align: top; }
 .fate-equipped { color: #7fd17f; } .fate-listed { color: var(--gold); } .fate-sold { color: var(--gold-bright); }
 .fate-vendor, .fate-expired { color: #d6a03f; } .fate-disenchanted { color: #b36df2; } .fate-destroyed { color: #ff5a5a; }
 .fate-unknown { color: var(--text-muted); font-style: italic; }
+.fate-summary { width: auto; min-width: 50%; margin-top: 4px; } .fate-summary td, .fate-summary th { padding: 2px 10px; }

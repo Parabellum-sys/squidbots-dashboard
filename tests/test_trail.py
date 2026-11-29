@@ -22,8 +22,12 @@ def other(at):
 class ParseTest(unittest.TestCase):
     def test_fields_and_name_last(self):
         self.assertEqual(trail.parse("step=sold id=2825 guid=4812345 copper=325000 by=player name=Bow of Searing Arrows"),
-                         {"step": "sold", "guid": 4812345, "id": 2825, "copper": 325000, "by": "player",
+                         {"step": "sold", "guid": 4812345, "id": 2825, "copper": 325000, "by": "player", "q": None,
                           "name": "Bow of Searing Arrows"})
+        # q= before name= (rares followed), and a field the dashboard does not know yet: ignored
+        got = trail.parse("step=listed id=9 guid=2 copper=5 by=- later=x q=3 name=Blue Cloak")
+        self.assertEqual((got["q"], got["name"], got["step"]), (3, "Blue Cloak", "listed"))
+        self.assertIsNone(trail.parse("step=listed id=9 guid=2 copper=5 by=- q=x name=A")["q"])
         self.assertEqual(trail.parse("step=equipped id=2825 guid=1 copper=0 by=- name=Bow")["by"], None)
         for bad in ("", "step=sold id=x guid=1 name=A", "step=stolen id=1 guid=1 name=A", "id=1 guid=1 name=A"):
             self.assertIsNone(trail.parse(bad), bad)
@@ -100,6 +104,35 @@ class TrailTest(unittest.TestCase):
         self.assertEqual(sorted(got), [0, 1, 2])
 
 
+class RaresTest(unittest.TestCase):
+    """ItemTrail.MinQuality 3: the rares bound when equipped are followed too, with q= in the line."""
+
+    def test_summary_and_unknown(self):
+        folder = tempfile.mkdtemp()
+        lines = [item(T, "Kael", "step=looted id=100 guid=1 copper=0 by=- q=3 name=Blue"),
+                 item(T + 9, "Kael", "step=sold id=100 guid=1 copper=5000 by=player q=3 name=Blue"),
+                 item(T + 1, "Kael", "step=looted id=101 guid=2 copper=0 by=- q=3 name=Blue 2"),
+                 item(T + 8, "Kael", "step=disenchanted id=101 guid=2 copper=0 by=- q=3 name=Blue 2"),
+                 item(T + 2, "Ana", "step=looted id=200 guid=3 copper=0 by=- q=4 name=Purple"),
+                 item(T + 7, "Ana", "step=vendor id=200 guid=3 copper=9000 by=- q=4 name=Purple"),
+                 item(T + 3, "Ana", "step=looted id=300 guid=4 copper=0 by=- name=Old line"),       # no q=: item_template
+                 item(T + 4, "Ana", "step=sold id=300 guid=4 copper=7000 by=ahbot name=Old line"),
+                 item(T + 5, "Ana", "step=looted id=400 guid=5 copper=0 by=- name=Unknown quality")]
+        with open(os.path.join(folder, "events.jsonl"), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("".join(line + "\n" for line in lines))
+        items = trail.ItemTrail(os.path.join(folder, "t.json")).read(folder, now=T + 10)
+        self.assertEqual(trail.summary(items, {300: 4}),
+                         {"3": {"sold": {"n": 1, "copper": 5000}, "disenchanted": {"n": 1, "copper": 0}},
+                          "4": {"vendor": {"n": 1, "copper": 9000}, "sold": {"n": 1, "copper": 7000}}})
+        self.assertEqual(trail.lowest(items), 3)
+        # a rare BoE found while rares are followed, with no trail: unknown; before (epics only): no badge
+        rare = [{"bot": "Kael", "itemId": 500, "ts": T + 6, "quality": 3}]
+        self.assertEqual(trail.fates(rare, items, T, {500: 2}), {0: {"step": "unknown"}})
+        epics_only = {k: dict(v, q=4) for k, v in items.items()}
+        self.assertEqual(trail.fates(rare, epics_only, T, {500: 2}), {})
+        self.assertEqual(trail.lowest({}), 4)
+
+
 class LivingWorldTest(unittest.TestCase):
     """The loot card through Vivant: badges when the module writes item lines, the same card as before without them,
     and the item lines kept out of the events journal."""
@@ -107,7 +140,7 @@ class LivingWorldTest(unittest.TestCase):
     def vivant(self, folder):
         from webapp import vivant
         reader = vivant.Vivant.__new__(vivant.Vivant)
-        reader.dir, reader.query, reader.bonding = folder, None, {}
+        reader.dir, reader.query, reader.bonding, reader.quality = folder, None, {}, {}
         reader.trail = trail.ItemTrail(os.path.join(folder, "vivant-trail.json"))
         return reader
 
@@ -124,6 +157,7 @@ class LivingWorldTest(unittest.TestCase):
             handle.write(item(T, "Bollaine", "step=looted id=2825 guid=7 copper=0 by=- name=Bow") + "\n")
         got = reader._with_fates(loot, T + 10)
         self.assertEqual((got["trail"], got["rows"][0]["fate"]["step"]), (True, "equipped"))
+        self.assertEqual(got["summary"], {})            # no q= and no database: the quality is not known
         self.assertNotIn("fate", loot["rows"][0])                       # the finds kept on disk stay as they are
         self.assertEqual([e["kind"] for e in reader._events()], ["guild"])     # item steps are badges, not journal lines
 

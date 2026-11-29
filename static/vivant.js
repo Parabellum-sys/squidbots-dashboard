@@ -57,6 +57,8 @@ const VIVANT_WORDS = {
       vendor: "sold to a vendor", disenchanted: "disenchanted", destroyed: "destroyed", unknown: "unknown" },
     fateBy: { player: "to a player", bot: "to a bot", ahbot: "to the AH bot" },
     fateHelp: "What became of it (CoA Economy): unknown when the item left the paths that are followed (a trade, a mail…).",
+    fateSummary: "What became of the items followed (bound when equipped, last 30 days)", fateRare: "Rares", fateEpic: "Epics",
+    fateLegend: "sold, sold to a vendor: gold received · at the auction house, auction expired: asking price",
     lootOff: "The loot journal is off: Logger.playerbots.loot is not set in worldserver.conf (Chat page, Turn the journals on).",
     lootNone: "Nothing for this filter in the journal yet. Dungeons and raids are told apart only by a bot module that writes where an item dropped.",
     lootDemo: "Made-up loot: the journal is not there.",
@@ -159,6 +161,8 @@ const VIVANT_WORDS = {
       vendor: "vendu au marchand", disenchanted: "désenchanté", destroyed: "détruit", unknown: "inconnu" },
     fateBy: { player: "à un joueur", bot: "à un bot", ahbot: "au bot de l’HV" },
     fateHelp: "Ce qu’il est devenu (CoA Economy) : inconnu quand l’objet a quitté les chemins suivis (un échange, un courrier…).",
+    fateSummary: "Ce que sont devenus les objets suivis (liés quand équipés, 30 derniers jours)", fateRare: "Rares", fateEpic: "Épiques",
+    fateLegend: "vendu, vendu au marchand : or reçu · à l’hôtel des ventes, enchère expirée : prix demandé",
     lootOff: "Le journal du butin est coupé : Logger.playerbots.loot n’est pas réglé dans worldserver.conf (page Chat, Activer les journaux).",
     lootNone: "Rien pour ce filtre dans le journal pour l’instant. Donjons et raids ne se distinguent qu’avec un module de bots qui écrit où l’objet est tombé.",
     lootDemo: "Butin factice : le journal est absent.",
@@ -791,6 +795,23 @@ function lootFate(w, f) {
   return ' · <span class="fate fate-' + esc(f.step) + '"' + (f.at ? ' title="' + esc(ago(f.at)) + '"' : "") + ">" + esc(w.fate[f.step] || f.step) +
     price + by + "</span>";
 }
+// The trails kept, by last step: how many and the gold, rares and epics side by side (the quality select hides the rares).
+const FATE_STEPS = ["looted", "equipped", "listed", "sold", "expired", "vendor", "disenchanted", "destroyed"];
+function lootSummary(w, summary) {
+  const cols = [["3", w.fateRare], ["4", w.fateEpic]].filter(c => Number(c[0]) >= LOOT_MIN && summary[c[0]]);
+  if (!cols.length) return "";
+  const cell = (q, step) => {
+    const c = (summary[q] || {})[step];
+    if (!c || !c.n) return '<td class="r meta">–</td>';
+    const gold = c.copper && step !== "looted" && step !== "equipped" ? " · " + goldOnly(c.copper) : "";
+    return '<td class="r">' + num(c.n) + gold + "</td>";
+  };
+  const rows = FATE_STEPS.filter(s => cols.some(c => ((summary[c[0]] || {})[s] || {}).n))
+    .map(s => '<tr><td><span class="fate fate-' + s + '">' + esc(w.fate[s]) + "</span></td>" + cols.map(c => cell(c[0], s)).join("") + "</tr>").join("");
+  return '<h3>' + esc(w.fateSummary) + '</h3><table class="fate-summary"><thead><tr><th></th>' +
+    cols.map(c => '<th class="r">' + esc(c[1]) + "</th>").join("") + "</tr></thead><tbody>" + rows + "</tbody></table>" +
+    '<p class="meta">' + esc(w.fateLegend) + "</p>";
+}
 const LOOT_SHOWN = 100;
 function lootCard(w, loot) {
   if (!loot) return "";
@@ -808,7 +829,8 @@ function lootCard(w, loot) {
   const body = !loot.log ? '<p class="empty">' + esc(w.lootOff) + "</p>" : rows ? '<div class="scroll loot-list"><table><tbody>' + rows + "</tbody></table></div>" :
     '<p class="empty">' + esc(w.lootNone) + "</p>";
   return '<section class="card"><h2>' + esc(w.lootTitle) + "</h2>" + (loot.demo ? '<p class="meta">' + esc(w.lootDemo) + "</p>" : "") +
-    (loot.trail ? '<p class="meta">' + esc(w.fateHelp) + "</p>" : "") + (loot.log ? pills : "") + body + "</section>";
+    (loot.trail ? '<p class="meta">' + esc(w.fateHelp) + "</p>" : "") + (loot.log ? pills : "") + body +
+    (loot.summary ? lootSummary(w, loot.summary) : "") + "</section>";
 }
 
 document.addEventListener("click", event => {

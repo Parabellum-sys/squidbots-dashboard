@@ -1,20 +1,13 @@
 # Changelog
 
-## Unreleased
-
-- **Accents in the database**: the dashboard now asks MySQL for UTF-8. A bot's memory in French or a character's
-  name with an accent no longer breaks a page (Minds showed "No memory table yet", the armory could fail the same way).
-- **Minds, memory**: "No memory table yet" only when the table is really missing; any other error is shown. The
-  player filter takes the first word, so a name shown with a nickname ("Aldo Rex") finds the character.
-- **Minds, without F5**: the memory card is read again every 15 s with the state and the conversations (it waits
-  while you type in its filter and keeps its page), and a Refresh button reads all three at once.
-
 ## 3.4.0 (for CoA Bots 3.4)
 
-- **Loot, what became of each epic**: with CoA Economy 3.4, each find the module follows (the bots' epics bound when
-  equipped) carries a badge: in the bag, worn, at the auction house (price), sold (price, to a player, a bot or the AH
+- **Loot, what became of each epic and rare**: with CoA Economy 3.4, each find the module follows (the bots' epics
+  and rares bound when equipped) carries a badge: in the bag, worn, at the auction house (price), sold (price, to a player, a bot or the AH
   bot), auction expired, sold to a vendor (price), disenchanted, destroyed, or unknown when the item left the paths that
   are followed. The dashboard keeps each item's trail itself, so a sale days after the loot still shows.
+  A summary under the card counts the items followed by what became of them, rares and epics side by side, with the
+  gold received (sold, sold to a vendor) or asked (auction house, expired); the quality select hides the rares.
 - **General loot**: collection items (quality 6 on CoA, such as companions) and heirlooms are no longer shown as
   better than epic; they are left out of the card like the event items.
 - **Minds** (private page): connects the dashboard to CoA Mind, the bots that answer players with a language model
@@ -22,6 +15,12 @@
   AiPlayerbot.CoaMind.* settings within their bounds (CoA Mind stays off until you turn it on), shows the module's state,
   and lists what each bot remembers of a player for 30 days, with an Erase button (.coamind forget, through the console).
   The dashboard never installs Ollama or a model, and the page is never in the public copy.
+- **Accents in the database**: the dashboard now asks MySQL for UTF-8. A bot's memory in French or a character's
+  name with an accent no longer breaks a page (Minds showed "No memory table yet", the armory could fail the same way).
+- **Minds, memory**: "No memory table yet" only when the table is really missing; any other error is shown. The
+  player filter takes the first word, so a name shown with a nickname ("Aldo Rex") finds the character.
+- **Minds, without F5**: the memory card is read again every 15 s with the state and the conversations (it waits
+  while you type in its filter and keeps its page), and a Refresh button reads all three at once.
 
 ## 3.3.1 (for CoA Bots 3.3.1)
 

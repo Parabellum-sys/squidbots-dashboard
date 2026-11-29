@@ -4,7 +4,9 @@ sold, expired, sold to a vendor, disenchanted or destroyed.
 The module writes one line of events.jsonl per step, kind "item" (CoA Economy for CoA Bots 3.4, format fixed by
 tests/coa_item_trail_rules.cpp):
     {"at": 1764300000, "kind": "item", "bot": "Bollaine", "text": "step=sold id=2825 guid=4812345 copper=325000 by=player name=Bow of Searing Arrows"}
-The name comes last since it holds spaces. guid ties the steps of one item together. events.jsonl turns over at 5 MB
+The name comes last since it holds spaces. guid ties the steps of one item together. Since the module follows the
+rares too (ItemTrail.MinQuality 3), a line may carry q=3|4|5 before name=; without it the quality comes from
+item_template. Any other field the module adds later is ignored. events.jsonl turns over at 5 MB
 and only events.jsonl.1 is kept: a sale days after the loot can fall two turns later, so the trail is kept here, on
 disk, read on from where it stopped. A module before 3.4 writes no such line: no trail, no badge, nothing else changes.
 """
@@ -35,8 +37,12 @@ def parse(text):
     if step not in STEPS:
         return None
     by = fields.get("by")
+    try:
+        quality = int(fields["q"]) if "q" in fields else None
+    except ValueError:
+        quality = None
     return {"step": step, "guid": guid, "id": entry, "copper": copper, "by": None if by in (None, "", "-") else by,
-            "name": name.strip()}
+            "q": quality, "name": name.strip()}
 
 
 class ItemTrail:
@@ -105,6 +111,8 @@ class ItemTrail:
             at = int(event.get("at") or 0)
             self.since = min(self.since or at, at)
             item = self.items.setdefault(step["guid"], {"id": step["id"], "bot": event.get("bot") or ""})
+            if step["q"] is not None:
+                item["q"] = step["q"]
             if step["step"] == "looted":
                 item["looted"] = at
                 item["bot"] = event.get("bot") or item["bot"]
@@ -133,17 +141,40 @@ class ItemTrail:
             pass
 
 
+def lowest(items):
+    """The lowest quality the module follows, as far as its lines tell (q=): 3 once a rare was seen, else 4 (epics,
+    the module's first default)."""
+    return min([int(i["q"]) for i in items.values() if i.get("q") is not None] + [4])
+
+
+def summary(items, quality=None):
+    """What became of the items followed (the trails kept, KEEP_DAYS): {quality: {last step: {"n", "copper"}}}.
+    `quality`: entry -> item_template.Quality, for the trails without q=. copper: the gold received for "sold" and
+    "vendor", the asking prices for "listed" and "expired". A trail whose quality is not known is left out."""
+    out = {}
+    for item in items.values():
+        q = item.get("q")
+        if q is None and quality:
+            q = quality.get(int(item.get("id") or 0))
+        if q is None or not item.get("step"):
+            continue
+        cell = out.setdefault(str(int(q)), {}).setdefault(item["step"], {"n": 0, "copper": 0})
+        cell["n"] += 1
+        cell["copper"] += int(item.get("copper") or 0)
+    return out
+
+
 def fates(rows, items, since, bonding=None):
     """{index of a row of `rows` (BotLoot.log finds, newest first): its badge}. A find takes the trail whose "looted"
     step has the same bot and item and is the closest in time (MATCH_S at most), each trail once. A find with no trail
-    is "unknown" only when the module was already following items at that time and the item is an epic or better bound
-    when equipped (`bonding`: entry -> item_template.bonding): the item left the paths the module follows. Any other
+    is "unknown" only when the module was already following items at that time and the item is of a quality it follows
+    (lowest(): epics, or rares too since q=3 lines) and bound when equipped (`bonding`: entry -> item_template.bonding): the item left the paths the module follows. Any other
     find gets no badge (a bound item, a rare the module does not follow, a module before 3.4)."""
     by_key = {}
     for guid, item in items.items():
         if item.get("looted"):
             by_key.setdefault((item.get("bot"), int(item["id"])), []).append((int(item["looted"]), guid))
-    used, out = set(), {}
+    used, out, least = set(), {}, lowest(items)
     for index, row in enumerate(rows):
         candidates = by_key.get((row.get("bot"), int(row.get("itemId") or 0)), [])
         best = min(((abs(at - int(row.get("ts") or 0)), guid) for at, guid in candidates if guid not in used),
@@ -152,7 +183,7 @@ def fates(rows, items, since, bonding=None):
             used.add(best[1])
             item = items[best[1]]
             out[index] = {"step": item["step"], "at": item["at"], "copper": item.get("copper") or 0, "by": item.get("by")}
-        elif since and int(row.get("ts") or 0) >= since and int(row.get("quality") or 0) >= 4 \
+        elif since and int(row.get("ts") or 0) >= since and int(row.get("quality") or 0) >= least \
                 and bonding and bonding.get(int(row.get("itemId") or 0)) == BOE:
             out[index] = {"step": "unknown"}
     return out
