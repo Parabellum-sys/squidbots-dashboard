@@ -486,10 +486,11 @@ class Vivant:
         None when the module writes none (AiPlayerbot.CoaWorld.Events.Enable off). The item steps (kind "item",
         CoA Economy 3.5) are left out: they are the loot card's badges, and many of them would push the rest out."""
         path = os.path.join(self.dir, "events.jsonl")
-        rows = tail_jsonl(path, keep * 3)
-        if rows is not None and len(rows) < keep * 3:
-            rows += tail_jsonl(path + ".1", keep * 3 - len(rows)) or []
-        return None if rows is None else [r for r in rows if r.get("kind") != "item"][:keep]
+        journal = lambda row: row.get("kind") != "item"     # noqa: E731
+        rows = tail_jsonl(path, keep, JOURNAL_SPAN, journal)
+        if rows is not None and len(rows) < keep:
+            rows += tail_jsonl(path + ".1", keep - len(rows), JOURNAL_SPAN, journal) or []
+        return rows
 
     def _with_fates(self, loot, now):
         """The loot card's finds, each with its badge ("fate") when CoA Economy 3.5 follows the item. Copies: the
@@ -737,8 +738,12 @@ def hourly_lines(path, span=HOURLY_SPAN):
     return found
 
 
-def tail_jsonl(path, keep, span=256 * 1024):
-    """The last `keep` well-formed lines of a JSON-lines journal, newest first, reading only its last `span` bytes."""
+JOURNAL_SPAN = 2 * 1024 * 1024     # events.jsonl read back for the journal: item steps may be most of its lines
+
+
+def tail_jsonl(path, keep, span=256 * 1024, kept=None):
+    """The last `keep` well-formed lines of a JSON-lines journal, newest first, reading only its last `span` bytes;
+    with `kept`, only the lines it accepts count and are returned."""
     try:
         with open(path, "rb") as handle:
             handle.seek(0, os.SEEK_END)
@@ -755,7 +760,7 @@ def tail_jsonl(path, keep, span=256 * 1024):
             row = json.loads(line)
         except ValueError:
             continue
-        if isinstance(row, dict):
+        if isinstance(row, dict) and (kept is None or kept(row)):
             rows.append(row)
             if len(rows) == keep:
                 break

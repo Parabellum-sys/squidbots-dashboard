@@ -115,5 +115,37 @@ class LivingWorldTest(unittest.TestCase):
         self.assertEqual([e["kind"] for e in reader._events()], ["guild"])     # item steps are badges, not journal lines
 
 
+    def test_five_thousand_lines(self):
+        """An events.jsonl of 5 000 lines, items and other kinds mixed: read at once, every step kept, the journal
+        without item lines, a find tied to its trail, and a second reading that reads nothing again."""
+        import time
+        folder = tempfile.mkdtemp()
+        lines, finds = [], []
+        for i in range(5000):
+            at = T + i
+            if i % 5 == 0:
+                lines.append(other(at))
+            elif i % 5 == 1:
+                lines.append(item(at, "Bot%d" % (i % 50), "step=looted id=%d guid=%d copper=0 by=- name=Item %d" % (9000 + i, i, i)))
+                finds.append({"bot": "Bot%d" % (i % 50), "itemId": 9000 + i, "ts": at, "quality": 4, "where": "world"})
+            else:
+                guid = i - (i % 5) + 1
+                step = ("listed", "sold", "equipped")[i % 5 - 2]
+                lines.append(item(at, "Bot%d" % (guid % 50), "step=%s id=%d guid=%d copper=%d by=%s name=Item %d"
+                                  % (step, 9000 + guid, guid, 1000 * i, "ahbot" if step == "sold" else "-", guid)))
+        with open(os.path.join(folder, "events.jsonl"), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("\n".join(lines) + "\n")
+        reader = self.vivant(folder)
+        started = time.time()
+        got = reader._with_fates({"log": True, "rows": finds[::-1]}, T + 5000)
+        self.assertLess(time.time() - started, 2.0)
+        self.assertEqual(len(reader.trail.items), 1000)
+        self.assertEqual({r["fate"]["step"] for r in got["rows"]}, {"equipped"})     # the last step of each item
+        journal = reader._events()
+        self.assertEqual((len(journal), {e["kind"] for e in journal}), (200, {"guild"}))
+        at = reader.trail.at
+        reader.trail.read(folder, T + 5000)
+        self.assertEqual(reader.trail.at, at)
+
 if __name__ == "__main__":
     unittest.main()

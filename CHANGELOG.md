@@ -1,16 +1,13 @@
 # Changelog
 
-## 3.5.0 (for CoA Bots 3.5, in progress)
+## 3.4.0 (for CoA Bots 3.4)
 
-- **Loot, what became of each epic**: with CoA Economy 3.5, each find the module follows (the bots' epics bound when
+- **Loot, what became of each epic**: with CoA Economy 3.4, each find the module follows (the bots' epics bound when
   equipped) carries a badge: in the bag, worn, at the auction house (price), sold (price, to a player, a bot or the AH
   bot), auction expired, sold to a vendor (price), disenchanted, destroyed, or unknown when the item left the paths that
   are followed. The dashboard keeps each item's trail itself, so a sale days after the loot still shows.
 - **General loot**: collection items (quality 6 on CoA, such as companions) and heirlooms are no longer shown as
   better than epic; they are left out of the card like the event items.
-
-## 3.4.0 (for CoA Bots 3.4)
-
 - **Minds** (private page): connects the dashboard to CoA Mind, the bots that answer players with a language model
   you run yourself in Ollama. The page tests the Ollama address (http only) and lists its models, writes the
   AiPlayerbot.CoaMind.* settings within their bounds (CoA Mind stays off until you turn it on), shows the module's state,
