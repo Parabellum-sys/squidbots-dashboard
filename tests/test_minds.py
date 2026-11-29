@@ -23,7 +23,7 @@ class UrlTest(unittest.TestCase):
     def test_local(self):
         self.assertTrue(minds.is_local("http://127.0.0.1:11434"))
         self.assertTrue(minds.is_local("http://localhost"))
-        self.assertFalse(minds.is_local("http://192.168.1.10:11434"))
+        self.assertFalse(minds.is_local("http://203.0.113.10:11434"))
 
     def test_the_test_button(self):
         asked = []
@@ -31,8 +31,8 @@ class UrlTest(unittest.TestCase):
         def opener(url, timeout):
             asked.append((url, timeout))
             return io.BytesIO(json.dumps({"models": [{"name": "qwen3:8b"}, {"name": "mistral-small:latest"}, {"x": 1}]}).encode())
-        got = minds.test("http://192.168.1.10:11434/", opener=opener)
-        self.assertEqual(asked[0][0], "http://192.168.1.10:11434/api/tags")
+        got = minds.test("http://203.0.113.10:11434/", opener=opener)
+        self.assertEqual(asked[0][0], "http://203.0.113.10:11434/api/tags")
         self.assertEqual((got["ok"], got["models"], got["local"]), (True, ["mistral-small:latest", "qwen3:8b"], False))
 
         def down(url, timeout):
@@ -67,16 +67,16 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(minds.read_settings(folder)["settings"][0]["present"], True)
         self.assertEqual(minds.read_settings(folder)["settings"][1]["value"], "http://127.0.0.1:11434")    # the default
         written, backup, errors = minds.write_settings(folder, {"AiPlayerbot.CoaMind.Enable": "1",
-                                                                "AiPlayerbot.CoaMind.Url": "http://10.0.0.2:11434"},
+                                                                "AiPlayerbot.CoaMind.Url": "http://198.51.100.2:11434"},
                                                        os.path.join(folder, "backups"))
         self.assertEqual(errors, {})
         self.assertTrue(os.path.exists(backup))
         text = open(path, newline="").read()
         self.assertIn("AiPlayerbot.CoaMind.Enable = 1\r\n", text)
-        self.assertIn('AiPlayerbot.CoaMind.Url = "http://10.0.0.2:11434"\r\n', text)       # added, in the file's line ends
+        self.assertIn('AiPlayerbot.CoaMind.Url = "http://198.51.100.2:11434"\r\n', text)       # added, in the file's line ends
         self.assertEqual(text.count("CoaMind.Url"), 1)
         rows = {r["key"]: r["value"] for r in minds.read_settings(folder)["settings"]}
-        self.assertEqual(rows["AiPlayerbot.CoaMind.Url"], "http://10.0.0.2:11434")
+        self.assertEqual(rows["AiPlayerbot.CoaMind.Url"], "http://198.51.100.2:11434")
         # one refused value: nothing written
         before = open(path, newline="").read()
         self.assertTrue(minds.write_settings(folder, {"AiPlayerbot.CoaMind.Enable": "0", "AiPlayerbot.CoaMind.Url": "https://x"},
