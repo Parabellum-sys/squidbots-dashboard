@@ -13,7 +13,7 @@ import re
 import threading
 import time
 
-from webapp import dbc, enchanters, gear
+from webapp import dbc, enchanters, gear, trail
 
 TOPICS = ("world", "economy", "monde")
 MAJOR = 1           # schema version this page understands: squidbot.<topic>/1
@@ -65,6 +65,8 @@ class Vivant:
         self.dbc = dbc.Tables(dbc_dir) if dbc_dir else None     # Map.dbc: the dungeons' names
         self.loot = (None, None)    # ((mtime, size) of BotLoot.log, its finds named)
         self.journal = LootJournal(ctx.file("vivant-loot.json"))    # the finds kept, read on from where it stopped
+        self.trail = trail.ItemTrail(ctx.file("vivant-trail.json"))   # what became of each epic (CoA Economy 3.5)
+        self.bonding = {}   # item entry -> item_template.bonding, for the finds that may get an "unknown" badge
         self.formulas = enchanters.Formulas(query, (getattr(ctx, "db", None) or {}).get("world"), self.dbc)     # the rare enchanting formulas, read once
         self.enchanters = enchanters.Enchanters(ctx, query, self.formulas)          # ranking and feed, every 10 minutes
         self.hourly = (0.0, None)    # (read at, the hourly lines of CoaBots.log): read again every 5 minutes at most
@@ -263,7 +265,7 @@ class Vivant:
             out["events"] = events
             out["log"] = tail_text(self.ctx.coa_log, 120)
             out["groups"] = self._groups(out, now)
-            out["loot"] = self._dungeon_loot(now)
+            out["loot"] = self._with_fates(self._dungeon_loot(now), now)
             out["enchanters"] = self._enchanters(now, out)
             out["buys"] = self._auction_buys()
             self.gear.extra = lambda: day_extra(out)
@@ -481,12 +483,33 @@ class Vivant:
 
     def _events(self, keep=200):
         """The newest lines of events.jsonl, newest first, topped up from events.jsonl.1 just after a rotation;
-        None when the module writes none (AiPlayerbot.CoaWorld.Events.Enable off)."""
+        None when the module writes none (AiPlayerbot.CoaWorld.Events.Enable off). The item steps (kind "item",
+        CoA Economy 3.5) are left out: they are the loot card's badges, and many of them would push the rest out."""
         path = os.path.join(self.dir, "events.jsonl")
-        rows = tail_jsonl(path, keep)
-        if rows is not None and len(rows) < keep:
-            rows += tail_jsonl(path + ".1", keep - len(rows)) or []
-        return rows
+        rows = tail_jsonl(path, keep * 3)
+        if rows is not None and len(rows) < keep * 3:
+            rows += tail_jsonl(path + ".1", keep * 3 - len(rows)) or []
+        return None if rows is None else [r for r in rows if r.get("kind") != "item"][:keep]
+
+    def _with_fates(self, loot, now):
+        """The loot card's finds, each with its badge ("fate") when CoA Economy 3.5 follows the item. Copies: the
+        finds kept on disk stay as they are."""
+        if not loot or not loot.get("rows") or loot.get("demo"):
+            return loot
+        items = self.trail.read(self.dir, now)
+        if not items and not self.trail.since:
+            return loot
+        rows = loot["rows"]
+        wanted = sorted({int(r["itemId"]) for r in rows if int(r.get("quality") or 0) >= 4} - set(self.bonding))
+        if wanted and self.query:
+            try:
+                for entry, bonding in self.query("SELECT entry, bonding FROM %s.item_template WHERE entry IN (%s)"
+                                                 % (self.ctx.db["world"], ",".join(map(str, wanted)))):
+                    self.bonding[int(entry)] = int(bonding)
+            except Exception:  # noqa: BLE001  without it, no "unknown" badge
+                pass
+        found = trail.fates(rows, items, self.trail.since, self.bonding)
+        return dict(loot, rows=[dict(r, fate=found[i]) if i in found else r for i, r in enumerate(rows)], trail=True)
 
 
 # BotLoot.log, written by the bot module when worldserver.conf points "playerbots.loot" at an appender: the bots' finds

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.5.0 (for CoA Bots 3.5, in progress)
+
+- **Loot, what became of each epic**: with CoA Economy 3.5, each find the module follows (the bots' epics bound when
+  equipped) carries a badge: in the bag, worn, at the auction house (price), sold (price, to a player, a bot or the AH
+  bot), auction expired, sold to a vendor (price), disenchanted, destroyed, or unknown when the item left the paths that
+  are followed. The dashboard keeps each item's trail itself, so a sale days after the loot still shows.
+- **General loot**: collection items (quality 6 on CoA, such as companions) and heirlooms are no longer shown as
+  better than epic; they are left out of the card like the event items.
+
 ## 3.4.0 (for CoA Bots 3.4)
 
 - **Minds** (private page): connects the dashboard to CoA Mind, the bots that answer players with a language model

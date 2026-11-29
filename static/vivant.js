@@ -53,6 +53,10 @@ const VIVANT_WORDS = {
     realNow: "Real groups in instances", simNow: "Simulated dungeons", bgNow: "Battlegrounds and arenas", bgSimOff: "Simulated battlegrounds: off.", bgSimTitle: "Simulated",
     noRealBg: "Nobody in a battleground or an arena right now.", lastReal: "Last real runs", lastSim: "Last simulated runs",
     lootTitle: "Loot: the bots' latest finds", lootLevel: (c, l) => c + " · level " + l,
+    fate: { looted: "in the bag", equipped: "worn", listed: "at the auction house", sold: "sold", expired: "auction expired",
+      vendor: "sold to a vendor", disenchanted: "disenchanted", destroyed: "destroyed", unknown: "unknown" },
+    fateBy: { player: "to a player", bot: "to a bot", ahbot: "to the AH bot" },
+    fateHelp: "What became of it (CoA Economy): unknown when the item left the paths that are followed (a trade, a mail…).",
     lootOff: "The loot journal is off: Logger.playerbots.loot is not set in worldserver.conf (Chat page, Turn the journals on).",
     lootNone: "Nothing for this filter in the journal yet. Dungeons and raids are told apart only by a bot module that writes where an item dropped.",
     lootDemo: "Made-up loot: the journal is not there.",
@@ -151,6 +155,10 @@ const VIVANT_WORDS = {
     realNow: "Groupes réels en instance", simNow: "Donjons simulés", bgNow: "Champs de bataille et arènes", bgSimOff: "BG simulés : coupés.", bgSimTitle: "Simulés",
     noRealBg: "Personne en champ de bataille ou en arène en ce moment.", lastReal: "Derniers runs réels", lastSim: "Derniers runs simulés",
     lootTitle: "Butin : les dernières trouvailles des bots", lootLevel: (c, l) => c + " · niveau " + l,
+    fate: { looted: "au sac", equipped: "porté", listed: "à l’hôtel des ventes", sold: "vendu", expired: "enchère expirée",
+      vendor: "vendu au marchand", disenchanted: "désenchanté", destroyed: "détruit", unknown: "inconnu" },
+    fateBy: { player: "à un joueur", bot: "à un bot", ahbot: "au bot de l’HV" },
+    fateHelp: "Ce qu’il est devenu (CoA Economy) : inconnu quand l’objet a quitté les chemins suivis (un échange, un courrier…).",
     lootOff: "Le journal du butin est coupé : Logger.playerbots.loot n’est pas réglé dans worldserver.conf (page Chat, Activer les journaux).",
     lootNone: "Rien pour ce filtre dans le journal pour l’instant. Donjons et raids ne se distinguent qu’avec un module de bots qui écrit où l’objet est tombé.",
     lootDemo: "Butin factice : le journal est absent.",
@@ -775,6 +783,14 @@ function vivantLoot(body, w) {
 // (the user: "Non, bleu et épique"); the quality choice applies to the world's finds, and "epic" to every place. The server
 // keeps 100 finds for each place and quality step (vivant.py keep_loot), so an epic filter is not cut to the 100 newest finds.
 let LOOT_WHERE = "", LOOT_MIN = 3;
+// The badge of a find followed by CoA Economy 3.5 (item trail): its last step, the price when there is one, the buyer.
+function lootFate(w, f) {
+  if (!f) return "";
+  const price = f.copper && ["listed", "sold", "vendor"].includes(f.step) ? " " + goldOnly(f.copper) : "";
+  const by = f.step === "sold" && f.by ? " " + esc(w.fateBy[f.by] || f.by) : "";
+  return ' · <span class="fate fate-' + esc(f.step) + '"' + (f.at ? ' title="' + esc(ago(f.at)) + '"' : "") + ">" + esc(w.fate[f.step] || f.step) +
+    price + by + "</span>";
+}
 const LOOT_SHOWN = 100;
 function lootCard(w, loot) {
   if (!loot) return "";
@@ -786,12 +802,13 @@ function lootCard(w, loot) {
     ' <select data-lmin aria-label="quality">' + [4, 3, 2].map(q => '<option value="' + q + '"' + (q === LOOT_MIN ? " selected" : "") + ">" + esc(w.lootMin[q]) + "</option>").join("") +
     "</select></div>";
   const rows = shown.map(r => "<tr><td>" + qualityName(r.item, r.quality) + (r.count > 1 ? " x" + r.count : "") +
-    '<div class="meta">ilvl ' + r.ilvl + "</div></td><td>" + esc(r.bot) + '<div class="meta">' + esc(w.lootLevel(classes[r.cls] || "#" + r.cls, r.level)) +
+    '<div class="meta">ilvl ' + r.ilvl + lootFate(w, r.fate) + "</div></td><td>" + esc(r.bot) + '<div class="meta">' + esc(w.lootLevel(classes[r.cls] || "#" + r.cls, r.level)) +
     "</div></td><td>" + (r.map === undefined ? '<span class="meta">' + esc(w.lootWorld) + "</span>" : esc(r.mapName || "#" + r.map) + (r.kind === "raid" ? ' <span class="meta">raid</span>' : "")) +
     (r.bossName ? '<div class="meta">' + esc(r.bossName) + "</div>" : "") + '</td><td class="r meta">' + esc(ago(r.ts)) + "</td></tr>").join("");
   const body = !loot.log ? '<p class="empty">' + esc(w.lootOff) + "</p>" : rows ? '<div class="scroll loot-list"><table><tbody>' + rows + "</tbody></table></div>" :
     '<p class="empty">' + esc(w.lootNone) + "</p>";
-  return '<section class="card"><h2>' + esc(w.lootTitle) + "</h2>" + (loot.demo ? '<p class="meta">' + esc(w.lootDemo) + "</p>" : "") + (loot.log ? pills : "") + body + "</section>";
+  return '<section class="card"><h2>' + esc(w.lootTitle) + "</h2>" + (loot.demo ? '<p class="meta">' + esc(w.lootDemo) + "</p>" : "") +
+    (loot.trail ? '<p class="meta">' + esc(w.fateHelp) + "</p>" : "") + (loot.log ? pills : "") + body + "</section>";
 }
 
 document.addEventListener("click", event => {

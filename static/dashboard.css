@@ -960,3 +960,8 @@ td.nowrap { white-space: nowrap; }
 .mind-figures { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .mind-log li { display: block; padding: 6px 0; border-bottom: 1px solid var(--hairline); font-size: 13px; }
 table.mind-memory td { vertical-align: top; }
+/* the loot card: what became of a find (CoA Economy 3.5 item trail) */
+.fate { padding: 0 6px; border-radius: 8px; background: rgba(255, 255, 255, .06); white-space: nowrap; }
+.fate-equipped { color: #7fd17f; } .fate-listed { color: var(--gold); } .fate-sold { color: var(--gold-bright); }
+.fate-vendor, .fate-expired { color: #d6a03f; } .fate-disenchanted { color: #b36df2; } .fate-destroyed { color: #ff5a5a; }
+.fate-unknown { color: var(--text-muted); font-style: italic; }

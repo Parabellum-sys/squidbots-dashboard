@@ -1,0 +1,119 @@
+"""What became of each epic (CoA Economy 3.5 item trail): webapp/trail.py and its place in Living world's loot card."""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from webapp import trail  # noqa: E402
+
+T = 1764300000
+
+
+def item(at, bot, text):
+    return json.dumps({"at": at, "kind": "item", "bot": bot, "text": text})
+
+
+def other(at):
+    return json.dumps({"at": at, "kind": "guild", "bot": "Kael", "text": "founded <Dawn>"})
+
+
+class ParseTest(unittest.TestCase):
+    def test_fields_and_name_last(self):
+        self.assertEqual(trail.parse("step=sold id=2825 guid=4812345 copper=325000 by=player name=Bow of Searing Arrows"),
+                         {"step": "sold", "guid": 4812345, "id": 2825, "copper": 325000, "by": "player",
+                          "name": "Bow of Searing Arrows"})
+        self.assertEqual(trail.parse("step=equipped id=2825 guid=1 copper=0 by=- name=Bow")["by"], None)
+        for bad in ("", "step=sold id=x guid=1 name=A", "step=stolen id=1 guid=1 name=A", "id=1 guid=1 name=A"):
+            self.assertIsNone(trail.parse(bad), bad)
+
+
+class TrailTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+        self.path = os.path.join(self.folder, "events.jsonl")
+        self.store = os.path.join(self.folder, "vivant-trail.json")
+
+    def write(self, lines, name="events.jsonl", mode="w"):
+        with open(os.path.join(self.folder, name), mode, encoding="utf-8", newline="\n") as handle:
+            handle.write("".join(line + "\n" for line in lines))
+
+    def test_steps_kept_and_read_on(self):
+        self.write([other(T), item(T + 1, "Bollaine", "step=looted id=2825 guid=7 copper=0 by=- name=Bow of Searing Arrows"),
+                    item(T + 60, "Bollaine", "step=listed id=2825 guid=7 copper=400000 by=- name=Bow of Searing Arrows")])
+        items = trail.ItemTrail(self.store).read(self.folder, now=T + 100)
+        self.assertEqual((items[7]["step"], items[7]["copper"], items[7]["looted"], items[7]["bot"]), ("listed", 400000, T + 1, "Bollaine"))
+        # a new reader takes the store, then reads on from where it stopped: only the new line
+        self.write([item(T + 3600, "Bollaine", "step=sold id=2825 guid=7 copper=325000 by=player name=Bow of Searing Arrows")], mode="a")
+        again = trail.ItemTrail(self.store)
+        self.assertEqual(again.items[7]["step"], "listed")
+        self.assertEqual(again.read(self.folder, now=T + 3700)[7], {"id": 2825, "bot": "Bollaine", "looted": T + 1, "step": "sold",
+                                                                     "at": T + 3600, "copper": 325000, "by": "player"})
+
+    def test_turn_over(self):
+        self.write([item(T, "Bollaine", "step=looted id=1 guid=1 copper=0 by=- name=A")])
+        reader = trail.ItemTrail(self.store)
+        reader.read(self.folder, now=T)
+        # the module adds a line, then turns the file over (events.jsonl -> events.jsonl.1) and starts a new one
+        self.write([item(T + 5, "Bollaine", "step=equipped id=1 guid=1 copper=0 by=- name=A")], mode="a")
+        os.replace(self.path, self.path + ".1")
+        self.write([item(T + 9, "Kael", "step=looted id=2 guid=2 copper=0 by=- name=B")])
+        items = reader.read(self.folder, now=T + 10)
+        self.assertEqual((items[1]["step"], items[2]["step"]), ("equipped", "looted"))
+
+    def test_no_item_lines(self):
+        """A module before 3.5: events.jsonl without kind "item", or no file at all: nothing, no badge."""
+        self.write([other(T), other(T + 1)])
+        reader = trail.ItemTrail(self.store)
+        self.assertEqual(reader.read(self.folder, now=T), {})
+        self.assertIsNone(reader.since)
+        self.assertEqual(trail.ItemTrail(os.path.join(self.folder, "x.json")).read(os.path.join(self.folder, "none")), {})
+        self.assertEqual(trail.fates([{"bot": "Kael", "itemId": 2825, "ts": T, "quality": 4}], {}, None, {2825: 2}), {})
+
+    def test_badges(self):
+        items = {7: {"id": 2825, "bot": "Bollaine", "looted": T + 2, "step": "sold", "at": T + 3600, "copper": 325000, "by": "ahbot"},
+                 8: {"id": 2825, "bot": "Bollaine", "looted": T + 900, "step": "looted", "at": T + 900, "copper": 0, "by": None}}
+        rows = [{"bot": "Bollaine", "itemId": 2825, "ts": T + 901, "quality": 4},     # the second bow, newest first
+                {"bot": "Bollaine", "itemId": 2825, "ts": T, "quality": 4},
+                {"bot": "Kael", "itemId": 9000, "ts": T + 50, "quality": 4},          # epic BoE, no trail: unknown
+                {"bot": "Kael", "itemId": 9001, "ts": T + 50, "quality": 4},          # bound on pickup: no badge
+                {"bot": "Kael", "itemId": 9000, "ts": T - 999, "quality": 4},         # before the module followed: no badge
+                {"bot": "Kael", "itemId": 9002, "ts": T + 50, "quality": 3}]          # a rare: no badge
+        got = trail.fates(rows, items, T, {2825: 2, 9000: 2, 9001: 1, 9002: 2})
+        self.assertEqual(got[0], {"step": "looted", "at": T + 900, "copper": 0, "by": None})
+        self.assertEqual(got[1], {"step": "sold", "at": T + 3600, "copper": 325000, "by": "ahbot"})
+        self.assertEqual(got[2], {"step": "unknown"})
+        self.assertEqual(sorted(got), [0, 1, 2])
+
+
+class LivingWorldTest(unittest.TestCase):
+    """The loot card through Vivant: badges when the module writes item lines, the same card as before without them,
+    and the item lines kept out of the events journal."""
+
+    def vivant(self, folder):
+        from webapp import vivant
+        reader = vivant.Vivant.__new__(vivant.Vivant)
+        reader.dir, reader.query, reader.bonding = folder, None, {}
+        reader.trail = trail.ItemTrail(os.path.join(folder, "vivant-trail.json"))
+        return reader
+
+    def test_with_and_without_item_lines(self):
+        folder = tempfile.mkdtemp()
+        loot = {"log": True, "rows": [{"bot": "Bollaine", "itemId": 2825, "ts": T, "quality": 4, "where": "world"}]}
+        with open(os.path.join(folder, "events.jsonl"), "w", encoding="utf-8") as handle:
+            handle.write(other(T) + "\n")
+        reader = self.vivant(folder)
+        self.assertIs(reader._with_fates(loot, T), loot)                 # 3.4 and before: the card as it was
+        self.assertEqual([e["kind"] for e in reader._events()], ["guild"])
+        with open(os.path.join(folder, "events.jsonl"), "a", encoding="utf-8") as handle:
+            handle.write(item(T + 1, "Bollaine", "step=equipped id=2825 guid=7 copper=0 by=- name=Bow") + "\n")
+            handle.write(item(T, "Bollaine", "step=looted id=2825 guid=7 copper=0 by=- name=Bow") + "\n")
+        got = reader._with_fates(loot, T + 10)
+        self.assertEqual((got["trail"], got["rows"][0]["fate"]["step"]), (True, "equipped"))
+        self.assertNotIn("fate", loot["rows"][0])                       # the finds kept on disk stay as they are
+        self.assertEqual([e["kind"] for e in reader._events()], ["guild"])     # item steps are badges, not journal lines
+
+
+if __name__ == "__main__":
+    unittest.main()
