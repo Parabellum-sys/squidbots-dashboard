@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.4 (for CoA Bots 3.4, in progress)
+## 3.4.0 (for CoA Bots 3.4)
 
 - **Minds** (private page): connects the dashboard to CoA Mind, the bots that answer players with a language model
   you run yourself in Ollama. The page tests the Ollama address (http only) and lists its models, writes the
