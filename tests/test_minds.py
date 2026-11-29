@@ -90,6 +90,15 @@ class StateAndMemoryTest(unittest.TestCase):
         self.assertEqual(minds.status(state, now=1020)["answers"], 4)
         self.assertNotIn("secret", minds.status(state, now=1020))
         self.assertIsNone(minds.status(state, now=1031))          # older than 30 s
+        # module ad25f706 and later: "filters" inside "fallback"; before it, numbers only
+        new = dict(state, fallback={"timeout": 0, "http": 0, "filter": 1, "filters": {"interdit": 1}, "queue": 0, "later": "x"})
+        got = minds.status(new, now=1020)
+        self.assertEqual(got["fallback"], {"timeout": 0, "http": 0, "filter": 1, "queue": 0})
+        self.assertEqual(got["filters"], {"interdit": 1})
+        self.assertEqual(sum(got["fallback"].values()), 1)
+        old = minds.status(dict(state, fallback={"timeout": 2, "http": 0, "filter": 3, "queue": 1}), now=1020)
+        self.assertEqual((sum(old["fallback"].values()), old["filters"]), (6, {}))
+        self.assertNotIn("filters", minds.status(state, now=1020))       # no fallback at all: nothing added
         self.assertIsNone(minds.status(None))
 
     def test_memory_read_only(self):

@@ -164,12 +164,17 @@ function mindsState(w) {
   const s = MINDS.status;
   if (!s) return '<section class="card"><h2>' + esc(w.state) + '</h2><p class="empty">' + esc(w.stateEmpty) + "</p></section>";
   const fb = s.fallback || {};
-  const fbText = Object.keys(fb).filter(k => fb[k]).map(k => (w.causes[k] || k) + " " + num(fb[k])).join(" · ");
+  // counts only (the server keeps the numbers); the filter's detail by list, when the module gives it
+  const filters = s.filters || {};
+  const filterText = Object.keys(filters).filter(k => filters[k]).map(k => k + " " + num(filters[k])).join(", ");
+  const fbText = Object.keys(fb).filter(k => typeof fb[k] === "number" && fb[k])
+    .map(k => (w.causes[k] || k) + " " + num(fb[k]) + (k === "filter" && filterText ? " : " + filterText : "")).join(" · ");
+  const fbTotal = Object.values(fb).reduce((a, b) => a + (typeof b === "number" ? b : 0), 0);
   const tiles = [
     [s.reachable ? w.reachable : w.unreachable, s.pingMs != null ? num(s.pingMs) + w.ms : "–",
       s.reachable ? s.model || "" : (s.lastError ? s.lastError + " · " : "") + w.bankOnly],
     [w.answers, num(s.answers || 0), ""], [w.p50, s.p50 != null ? num(s.p50) + w.ms : "–", ""], [w.p95, s.p95 != null ? num(s.p95) + w.ms : "–", ""],
-    [w.queued, num(s.queued || 0), w.refused + " " + num(s.refused || 0)], [w.fallback, num(Object.values(fb).reduce((a, b) => a + (b || 0), 0)), fbText],
+    [w.queued, num(s.queued || 0), w.refused + " " + num(s.refused || 0)], [w.fallback, num(fbTotal), fbText],
     [w.talks, num(s.talks || 0), ""], [w.memories, num(s.memories || 0), ""],
   ];
   const log = mindsSetting("AiPlayerbot.CoaMind.LogConversations").value === "1"

@@ -191,7 +191,23 @@ def status(state, now=None):
         return None
     keep = ("at", "enable", "url", "model", "reachable", "models", "pingMs", "lastError", "p50", "p95", "queued",
             "refused", "answers", "fallback", "forgets", "talks", "memories", "memoryDays", "log")
-    return {key: state[key] for key in keep if key in state}
+    out = {key: state[key] for key in keep if key in state}
+    if "fallback" in out:
+        out["fallback"], out["filters"] = fallback(out["fallback"])
+    return out
+
+
+def _counts(value):
+    """{name: count} with the numbers only: a key that is not a count (an object, a text) is left out."""
+    if not isinstance(value, dict):
+        return {}
+    return {str(k): int(v) for k, v in value.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+
+
+def fallback(value):
+    """mind.json's "fallback": the counts by cause (timeout, http, filter, queue and any later one) and, since module
+    ad25f706, "filters": the filter's count by word list ({"interdit": 1}). (counts, filters), numbers only."""
+    return _counts(value), _counts(value.get("filters") if isinstance(value, dict) else None)
 
 
 def memory(query, db, now, days, player="", offset=0):
