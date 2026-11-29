@@ -122,5 +122,50 @@ class StateAndMemoryTest(unittest.TestCase):
                 minds.forget_line(bad)
 
 
+class MindFileTest(unittest.TestCase):
+    """mind.json as the module writes it, read through Vivant._read and minds.status, as GET /api/minds does."""
+
+    def reader(self, folder):
+        from webapp import vivant
+        import threading
+        reader = vivant.Vivant.__new__(vivant.Vivant)
+        reader.dir, reader.cache, reader.lock = folder, {}, threading.Lock()
+        reader.wanted, reader.watched, reader.topics_written = {}, 0, []
+        return reader
+
+    def write(self, folder, doc):
+        with open(os.path.join(folder, "mind.json"), "w", encoding="utf-8") as handle:
+            json.dump(doc, handle)
+
+    def test_bare_file_of_the_module(self):
+        import time
+        folder = tempfile.mkdtemp()
+        now = int(time.time())
+        # the shape CoaMind.cpp writes (exe 8360173e, e2e run of 29/11): no "schema", no "data"
+        self.write(folder, {"at": now, "enable": True, "url": "http://203.0.113.10:11434", "model": "gemma3n:e4b",
+                            "reachable": True, "models": ["gemma3n:e4b"], "pingMs": 22, "lastError": "", "p50": 600,
+                            "p95": 900, "queued": 0, "refused": 0, "answers": 3,
+                            "fallback": {"timeout": 0, "http": 0, "filter": 0, "queue": 0},
+                            "forgets": 0, "talks": 1, "memories": 2, "memoryDays": 30, "log": []})
+        reader = self.reader(folder)
+        got = minds.status(reader.mind())
+        self.assertIsNotNone(got)
+        self.assertEqual((got["model"], got["reachable"], got["answers"], got["pingMs"]), ("gemma3n:e4b", True, 3, 22))
+        with open(os.path.join(folder, "watch.json"), encoding="utf-8") as handle:
+            self.assertIn("mind", json.load(handle)["topics"])
+
+    def test_envelope_still_read(self):
+        import time
+        folder = tempfile.mkdtemp()
+        now = int(time.time())
+        self.write(folder, {"schema": "squidbot.mind/1", "at": now, "every": 10, "data": {"enable": True, "answers": 5}})
+        got = minds.status(self.reader(folder).mind())
+        self.assertEqual((got["at"], got["answers"]), (now, 5))
+        self.write(folder, {"schema": "squidbot.mind/2", "at": now, "data": {}})
+        reader = self.reader(folder)
+        self.assertIn("error", reader.mind())
+        self.assertIsNone(minds.status(reader.mind()))
+
+
 if __name__ == "__main__":
     unittest.main()

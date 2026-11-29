@@ -17,6 +17,7 @@ from webapp import dbc, enchanters, gear
 
 TOPICS = ("world", "economy", "monde")
 MAJOR = 1           # schema version this page understands: squidbot.<topic>/1
+BARE = ("mind",)    # CoA Mind 3.4 writes mind.json bare ({"at": .., "enable": ..}), without the squidbot envelope
 WATCH_EVERY = 30    # seconds between two writes of watch.json
 FRESH_MAX = 240     # a due survey waits for world.json and economy.json written after it fell due, at most this long
 HISTORY_EVERY = 15 * 60
@@ -195,6 +196,12 @@ class Vivant:
                 time.sleep(0.1)
             except (OSError, ValueError) as error:
                 return {"error": "%s.json unreadable: %s" % (topic, error)}
+        if not isinstance(doc, dict):
+            return {"error": "%s.json: not a JSON object" % topic}
+        if topic in BARE and "schema" not in doc and "data" not in doc:
+            answer = dict(doc, every=float(doc.get("every") or 10))
+            self.cache[topic] = (key, answer)
+            return answer
         schema = str(doc.get("schema", ""))
         try:
             major = int(schema.rsplit("/", 1)[1].split(".")[0])
