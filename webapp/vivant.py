@@ -534,10 +534,16 @@ def keep_loot(rows, new, keep=LOOT_KEEP):
     return out
 
 
+COLLECTION = 6     # quality 6 and up on CoA: collection and vanity items (5 165 of class 15 alone), heirlooms at 7
+
+
 def gear_find(row):
     """A find with an item level: gear, a bag, a recipe. Item level 0 is no equipment (an event or quest object such as
-    The "Kodo Egg", whose quality 6 put it under "Epic and better"): left out of the general loot (the user 26/11)."""
-    return int(row.get("ilvl") or 0) > 0
+    The "Kodo Egg", whose quality 6 put it under "Epic and better"): left out of the general loot (the user 26/11).
+    Quality 6 and 7 are left out too, whatever their item level: on CoA they are collection items (a companion such as
+    "Docile Night Web Hatchling", ilvl 2) and heirlooms, never loot above an epic (the user 29/11: « il y a un item qui
+    n'est pas un leg »)."""
+    return int(row.get("ilvl") or 0) > 0 and int(row.get("quality") or 0) < COLLECTION
 
 
 def loot_lines(data):

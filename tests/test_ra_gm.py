@@ -455,11 +455,16 @@ class EnchantersTest(unittest.TestCase):
         from webapp import vivant
         egg = '2026-11-26 18:00:00 Brancas (class 26 level 8) looted The "Kodo Egg" (450886) quality 6 ilvl 0 x1'
         mask = '2026-11-26 18:01:00 Brancas (class 26 level 8) looted Red Defias Mask (7997) quality 3 ilvl 15 x1'
-        rows = vivant.loot_lines((egg + "\n" + mask + "\n").encode("utf-8"))
-        self.assertEqual([r["itemId"] for r in rows], [7997])
+        pet = '2026-11-29 13:20:00 Brancas (class 26 level 8) looted Docile Night Web Hatchling (515044) quality 6 ilvl 2 x1'
+        heirloom = '2026-11-29 13:21:00 Brancas (class 26 level 8) looted Some Heirloom (42943) quality 7 ilvl 1 x1'
+        epic = '2026-11-29 13:22:00 Brancas (class 26 level 60) looted Some Epic (19019) quality 4 ilvl 80 x1'
+        rows = vivant.loot_lines("\n".join((egg, pet, heirloom, mask, epic, "")).encode("utf-8"))
+        self.assertEqual([r["itemId"] for r in rows], [7997, 19019])
+        rows = rows[:1]
         with tempfile.TemporaryDirectory() as folder:
             store = os.path.join(folder, "vivant-loot.json")
-            json.dump({"at": 0, "rows": [dict(vivant.loot_line(egg), where="world"), dict(rows[0])]}, open(store, "w"))
+            json.dump({"at": 0, "rows": [dict(vivant.loot_line(egg), where="world"), dict(vivant.loot_line(pet), where="world"),
+                                         dict(rows[0])]}, open(store, "w"))
             self.assertEqual([r["itemId"] for r in vivant.LootJournal(store).rows], [7997])
 
     def test_page_versions_its_static_files(self):
