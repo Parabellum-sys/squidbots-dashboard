@@ -623,12 +623,16 @@ def mysql_login():
 
 
 def mysql(query):
+    """The rows of `query`, each a list of strings. mysql.exe is asked for UTF-8 (utf8mb4): without it, it answers in
+    the console's code page, and one accent (a bot's memory in French, a character's name) made the whole answer
+    undecodable. errors="replace" is the net: a byte that is still not UTF-8 shows as a mark, the page still shows."""
     exe, login = mysql_login()
-    out = subprocess.run([exe] + login + ["-N", "-B", "-e", query], stdin=subprocess.DEVNULL,
-                         capture_output=True, text=True, encoding="utf-8", timeout=30)
+    charset = [] if any(o.startswith("--default-character-set") for o in login) else ["--default-character-set=utf8mb4"]
+    out = subprocess.run([exe] + login + charset + ["-N", "-B", "-e", query], stdin=subprocess.DEVNULL,
+                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     if out.returncode:
         raise RuntimeError(mysql_error(out.stderr, out.returncode))
-    return [line.split("\t") for line in out.stdout.splitlines() if line]
+    return [line.split("\t") for line in (out.stdout or "").splitlines() if line]
 
 
 def mysql_error(stderr, code):
@@ -1671,8 +1675,9 @@ def minds_payload(ctx, player="", offset=0):
     db = dict(ctx.db, playerbots=ctx.db.get("playerbots") or DB.get("playerbots") or "acore_playerbots")
     try:
         out["memory"] = minds.memory(mysql, db, time.time(), days, player, offset)
-    except Exception as error:  # noqa: BLE001  CoA Bots before 3.4: no memory table yet
-        out["memory"] = {"rows": [], "more": False, "missing": True, "error": (str(error).splitlines() or [""])[0][:160]}
+    except Exception as error:  # noqa: BLE001  CoA Bots before 3.4: no memory table yet (ERROR 1146); else the error
+        text = (str(error).splitlines() or [""])[0][:160]
+        out["memory"] = {"rows": [], "more": False, "missing": "1146" in text, "error": text}
     return out
 
 

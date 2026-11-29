@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Accents in the database**: the dashboard now asks MySQL for UTF-8. A bot's memory in French or a character's
+  name with an accent no longer breaks a page (Minds showed "No memory table yet", the armory could fail the same way).
+- **Minds, memory**: "No memory table yet" only when the table is really missing; any other error is shown. The
+  player filter takes the first word, so a name shown with a nickname ("Aldo Rex") finds the character.
+- **Minds, without F5**: the memory card is read again every 15 s with the state and the conversations (it waits
+  while you type in its filter and keeps its page), and a Refresh button reads all three at once.
+
 ## 3.4.0 (for CoA Bots 3.4)
 
 - **Loot, what became of each epic**: with CoA Economy 3.4, each find the module follows (the bots' epics bound when

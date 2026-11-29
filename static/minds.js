@@ -28,10 +28,11 @@ const MINDS_WORDS = {
     memory: "What the bots remember", memoryHelp: d => "Read only. A memory is forgotten after " + d + " days without meeting. "
       + "Players can also ask a bot to forget them in game (.mind forget, or whisper “forget me”).",
     player: "Player", bot: "Bot", met: "Met", last: "Last time", summary: "What it knows",
+    refresh: "Refresh", refreshed: t => "updated at " + t,
     unchanged: "Nothing changed.", seenOnly: "crossed paths, never talked", bankOnly: "the usual lines answer alone until Ollama answers again",
     events: { dungeon: "dungeon together", rez: "resurrected", duel_won: "duel won", duel_lost: "duel lost", order: "order" },
     filter: "Player name", show: "Show", all: "All", more: "More", noMemory: "No memory yet.",
-    noTable: "No memory table yet: it comes with CoA Bots 3.4.",
+    noTable: "No memory table yet: it comes with CoA Bots 3.4.", memoryError: "The memory could not be read:",
     forget: "Erase", forgetAll: "Erase all this player's memories",
     confirmOne: (b, p) => "Erase what " + b + " remembers of " + p + "?", confirmAll: p => "Erase what every bot remembers of " + p + "?",
     on: "on", off: "off", ms: " ms",
@@ -62,10 +63,11 @@ const MINDS_WORDS = {
     memory: "Ce dont les bots se souviennent", memoryHelp: d => "Lecture seule. Un souvenir est oublié après " + d + " jours sans se croiser. "
       + "Un joueur peut aussi demander à un bot de l’oublier en jeu (.mind forget, ou chuchoter « oublie-moi »).",
     player: "Joueur", bot: "Bot", met: "Rencontres", last: "Dernière fois", summary: "Ce qu’il sait",
+    refresh: "Actualiser", refreshed: t => "mis à jour à " + t,
     unchanged: "Rien n’a changé.", seenOnly: "croisé, jamais parlé", bankOnly: "les phrases habituelles répondent seules jusqu’à ce qu’Ollama réponde",
     events: { dungeon: "donjon ensemble", rez: "ressuscité", duel_won: "duel gagné", duel_lost: "duel perdu", order: "commande" },
     filter: "Nom du joueur", show: "Afficher", all: "Tous", more: "Plus", noMemory: "Aucun souvenir pour l’instant.",
-    noTable: "Pas encore de table de souvenirs : elle arrive avec CoA Bots 3.4.",
+    noTable: "Pas encore de table de souvenirs : elle arrive avec CoA Bots 3.4.", memoryError: "Lecture des souvenirs impossible :",
     forget: "Effacer", forgetAll: "Effacer tous les souvenirs de ce joueur",
     confirmOne: (b, p) => "Effacer ce dont " + b + " se souvient de " + p + " ?", confirmAll: p => "Effacer ce dont tous les bots se souviennent de " + p + " ?",
     on: "oui", off: "non", ms: " ms",
@@ -95,6 +97,7 @@ async function mindsPost(action, body) {
 async function loadMinds() {
   const query = "?offset=" + MINDS_OFFSET + (MINDS_PLAYER ? "&player=" + encodeURIComponent(MINDS_PLAYER) : "");
   MINDS = await getJson("/api/minds" + query).catch(error => ({ error: String(error) }));
+  MINDS_FRESH = MINDS && !MINDS.error ? new Date() : null;
   renderMinds();
 }
 function mindsSetting(key) { return ((MINDS && MINDS.settings) || []).find(s => s.key === key) || {}; }
@@ -157,7 +160,38 @@ function renderMinds() {
     + '<div class="mind-row"><button class="btn" type="button" id="mindSave"' + (MINDS.file ? "" : " disabled") + ">" + esc(w.save) + "</button>"
     + (MINDS.console && MINDS.running ? '<button class="btn small" type="button" id="mindReload">' + esc(w.applyNow) + "</button>" : "")
     + '<span class="meta" id="mindNote">' + esc(MINDS_NOTE || "") + "</span></div></section>";
-  host.innerHTML = connection + settings + '<div id="mindState">' + mindsState(w) + "</div>" + mindsMemory(w);
+  host.innerHTML = connection + settings
+    + '<div class="mind-row"><button class="btn small" type="button" id="mindRefresh">' + esc(w.refresh) + "</button>"
+    + '<span class="meta" id="mindFresh">' + esc(mindsFreshText(w)) + "</span></div>"
+    + '<div id="mindState">' + mindsState(w) + '</div><div id="mindMemory">' + mindsMemory(w) + "</div>";
+}
+
+let MINDS_FRESH = null;   // when the state and the memory were last read
+function mindsFreshText(w) {
+  return MINDS_FRESH ? w.refreshed(MINDS_FRESH.toLocaleTimeString()) : "";
+}
+
+// The state card (with the conversations' journal) and the memory card, read again: every 15 s and with the Refresh
+// button. The settings are left as they are (what is being typed stays); the memory card waits for the next round
+// while its filter has the focus, and keeps its page ("More": the same offset, the same player).
+async function refreshMinds(force) {
+  if (!MINDS || MINDS.error || PAGE !== "minds") return;
+  const fresh = await getJson("/api/minds?offset=" + MINDS_OFFSET + (MINDS_PLAYER ? "&player=" + encodeURIComponent(MINDS_PLAYER) : "")).catch(() => null);
+  const state = document.getElementById("mindState"), memory = document.getElementById("mindMemory");
+  if (!fresh || fresh.error || !state || PAGE !== "minds") return;
+  const w = mindsWords();
+  MINDS.status = fresh.status;
+  state.innerHTML = mindsState(w);
+  const typing = document.activeElement && document.activeElement.id === "mindPlayer";
+  if (memory && fresh.memory && (force || !typing)) {
+    MINDS.memory = fresh.memory;
+    MINDS.console = fresh.console;
+    MINDS.running = fresh.running;
+    memory.innerHTML = mindsMemory(w);
+  }
+  MINDS_FRESH = new Date();
+  const note = document.getElementById("mindFresh");
+  if (note) note.textContent = mindsFreshText(w);
 }
 
 function mindsState(w) {
@@ -197,7 +231,7 @@ function mindsMemory(w) {
     + ((r.events || []).length ? '<br><span class="meta mind-events">' + r.events.map(e => esc((w.events[e.kind] || e.kind) + (e.detail ? " " + e.detail : ""))).join(" · ") + "</span>" : "")
     + "</td><td>" + (canErase ? '<button class="btn small" type="button" data-mind-forget="' + esc(r.player) + '" data-mind-bot="' + esc(r.bot) + '">' + esc(w.forget) + "</button>" : "")
     + "</td></tr>").join("");
-  const empty = m.missing ? w.noTable : w.noMemory;
+  const empty = m.missing ? w.noTable : m.error ? w.memoryError + " " + m.error : w.noMemory;
   return '<section class="card"><h2>' + esc(w.memory) + '</h2><p class="meta">' + esc(w.memoryHelp(days)) + "</p>"
     + '<form class="mind-row" id="mindFilter"><input id="mindPlayer" type="text" placeholder="' + esc(w.filter) + '" value="' + esc(MINDS_PLAYER) + '">'
     + '<button class="btn small" type="submit">' + esc(w.show) + "</button>"
@@ -261,6 +295,10 @@ document.addEventListener("click", async event => {
     MINDS_PLAYER = "";
     MINDS_OFFSET = 0;
     loadMinds();
+  } else if (target.id === "mindRefresh") {
+    target.disabled = true;
+    await refreshMinds(true);
+    target.disabled = false;
   } else if (target.id === "mindMore") {
     MINDS_OFFSET += 50;
     loadMinds();
@@ -279,15 +317,7 @@ function showMindsPage(page) {
   if (page !== "minds") return;
   MINDS_NOTE = null;
   loadMinds();
-  // Only the state card: what is being typed in the settings stays as it is.
-  mindsTimer = setInterval(async () => {
-    if (document.hidden || !MINDS || MINDS.error) return;
-    const fresh = await getJson("/api/minds?offset=" + MINDS_OFFSET + (MINDS_PLAYER ? "&player=" + encodeURIComponent(MINDS_PLAYER) : "")).catch(() => null);
-    const node = document.getElementById("mindState");
-    if (!fresh || fresh.error || !node || PAGE !== "minds") return;
-    MINDS.status = fresh.status;
-    node.innerHTML = mindsState(mindsWords());
-  }, 15000);
+  mindsTimer = setInterval(() => { if (!document.hidden) refreshMinds(false); }, 15000);
 }
 document.getElementById("langButton").addEventListener("click", () => { if (PAGE === "minds") renderMinds(); });
 showMindsPage(PAGE);

@@ -214,7 +214,7 @@ def memory(query, db, now, days, player="", offset=0):
     """What the bots remember of the players, newest first, PAGE rows (+1 to know there is more). Read only."""
     days = min(max(int(days or 30), 1), 90)
     where = "m.last >= %d" % (int(now) - days * 86400)
-    name = str(player or "").strip()
+    name = typed_name(player)
     if name:
         if not NAME.match(name):
             return {"rows": [], "more": False, "error": "a character's name is letters only"}
@@ -231,6 +231,13 @@ def memory(query, db, now, days, player="", offset=0):
                     "last": int(last or 0), "summary": summary or "", "facts": _list(facts, 5),
                     "events": [_event(e) for e in _list(row[8] if len(row) > 8 else None, 10)]})
     return {"rows": out, "more": len(rows) > PAGE, "days": days}
+
+
+def typed_name(text):
+    """The character's name in what was typed: its first word, so that a name shown with a nickname ("Aldo Rex", as
+    in the conversations' journal) finds the character "Aldo"."""
+    words = str(text or "").split()
+    return words[0] if words else ""
 
 
 def _list(text, most):

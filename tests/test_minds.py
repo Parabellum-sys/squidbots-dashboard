@@ -122,6 +122,14 @@ class StateAndMemoryTest(unittest.TestCase):
         self.assertFalse(minds.memory(query, {"playerbots": "p", "characters": "c"}, 0, 30, "x' OR 1=1")["rows"])
         self.assertEqual(len(asked), 1)
 
+    def test_name_with_nickname(self):
+        """The journal shows "Aldo Rex" (name and nickname): the filter takes the first word, the character's name."""
+        asked = []
+        minds.memory(lambda sql: asked.append(sql) or [], {"playerbots": "p", "characters": "c"}, 0, 30, " Aldo Rex ")
+        self.assertIn("p.name = 'Aldo'", asked[0])
+        self.assertEqual(minds.typed_name("Éloïse"), "Éloïse")
+        self.assertEqual(minds.typed_name("   "), "")
+
     def test_forget_line(self):
         self.assertEqual(minds.forget_line("Thechicken"), ".coamind forget Thechicken")
         self.assertEqual(minds.forget_line("Thechicken", "Bollaine"), ".coamind forget Thechicken Bollaine")
@@ -174,6 +182,39 @@ class MindFileTest(unittest.TestCase):
         reader = self.reader(folder)
         self.assertIn("error", reader.mind())
         self.assertIsNone(minds.status(reader.mind()))
+
+
+class MysqlTest(unittest.TestCase):
+    """squidbots.mysql() through a stand-in mysql.exe that, like the real one on Windows, answers in another code page
+    unless it is asked for utf8mb4: a memory in French and a character's name with an accent are read whole."""
+    FAKE = 'import sys\nutf8 = "--default-character-set=utf8mb4" in sys.argv\nquery = sys.argv[sys.argv.index("-e") + 1]\nif "missing" in query:\n    sys.stderr.write("ERROR 1146 (42S02) at line 1: Table \'p.playerbots_coa_mind_memory\' doesn\'t exist\\n")\n    sys.exit(1)\nrow = \'7\\tBollaïne\\t3\\tThéo\\t4\\t1764300000\\taime la pêche, déteste les araignées\\t["un mage"]\\t[]\\n\'\nsys.stdout.buffer.write(row.encode("utf-8" if utf8 else "latin-1"))\n'
+
+    def setUp(self):
+        import squidbots
+        self.squidbots, self.old = squidbots, squidbots.mysql_login
+        self.fake = os.path.join(tempfile.mkdtemp(), "fake_mysql.py")
+        with open(self.fake, "w", encoding="utf-8") as handle:
+            handle.write(self.FAKE)
+        squidbots.mysql_login = lambda: (sys.executable, [self.fake])
+
+    def tearDown(self):
+        self.squidbots.mysql_login = self.old
+
+    def test_accented_memory(self):
+        got = minds.memory(self.squidbots.mysql, {"playerbots": "p", "characters": "c"}, 1764300100, 30)
+        self.assertEqual((got["rows"][0]["bot"], got["rows"][0]["player"], got["rows"][0]["summary"]),
+                         ("Bollaïne", "Théo", "aime la pêche, déteste les araignées"))
+
+    def test_missing_table_is_1146(self):
+        with self.assertRaises(RuntimeError) as caught:
+            self.squidbots.mysql("SELECT missing")
+        self.assertIn("1146", str(caught.exception))
+
+    def test_bytes_that_are_not_utf8(self):
+        """A charset already in the login options is kept; bytes that are not UTF-8 give marks, not an empty page."""
+        self.squidbots.mysql_login = lambda: (sys.executable, [self.fake, "--default-character-set=latin1"])
+        rows = self.squidbots.mysql("SELECT 1")
+        self.assertEqual((rows[0][1][:4], rows[0][3][0]), ("Boll", "T"))
 
 
 if __name__ == "__main__":
