@@ -4,7 +4,7 @@
 
 - **Loot, what became of each epic and rare**: with CoA Economy 3.4, each find the module follows (the bots' epics
   and rares bound when equipped) carries a badge: in the bag, worn, at the auction house (price), sold (price, to a player, a bot or the AH
-  bot), auction expired, sold to a vendor (price), disenchanted, destroyed, or unknown when the item left the paths that
+  bot), auction expired, sold to a vendor (price), disenchanted, destroyed, unworn (taken off after being worn), or unknown when the item left the paths that
   are followed. The dashboard keeps each item's trail itself, so a sale days after the loot still shows.
   A summary under the card counts the items followed by what became of them, rares and epics side by side, with the
   gold received (sold, sold to a vendor) or asked (auction house, expired); the quality select hides the rares.

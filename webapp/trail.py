@@ -4,7 +4,7 @@ sold, expired, sold to a vendor, disenchanted or destroyed.
 The module writes one line of events.jsonl per step, kind "item" (CoA Economy for CoA Bots 3.4, format fixed by
 tests/coa_item_trail_rules.cpp):
     {"at": 1764300000, "kind": "item", "bot": "Bollaine", "text": "step=sold id=2825 guid=4812345 copper=325000 by=player name=Bow of Searing Arrows"}
-The name comes last since it holds spaces. guid ties the steps of one item together. Since the module follows the
+The name comes last since it holds spaces. guid ties the steps of one item together. A piece taken off after being worn writes "unworn" (CoA Economy final 8). Since the module follows the
 rares too (ItemTrail.MinQuality 3), a line may carry q=3|4|5 before name=; without it the quality comes from
 item_template. Any other field the module adds later is ignored. events.jsonl turns over at 5 MB
 and only events.jsonl.1 is kept: a sale days after the loot can fall two turns later, so the trail is kept here, on
@@ -14,7 +14,7 @@ import json
 import os
 import time
 
-STEPS = ("looted", "equipped", "listed", "sold", "expired", "vendor", "disenchanted", "destroyed")
+STEPS = ("looted", "equipped", "unworn", "listed", "sold", "expired", "vendor", "disenchanted", "destroyed")
 KEEP_DAYS = 30          # a trail with no step for this long is forgotten
 KEEP_MOST = 20000       # trails kept at most, the newest
 MATCH_S = 300           # a find of BotLoot.log and its "looted" step: the same bot, the same item, this close in time

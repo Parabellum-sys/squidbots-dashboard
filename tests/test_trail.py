@@ -29,6 +29,7 @@ class ParseTest(unittest.TestCase):
         self.assertEqual((got["q"], got["name"], got["step"]), (3, "Blue Cloak", "listed"))
         self.assertIsNone(trail.parse("step=listed id=9 guid=2 copper=5 by=- q=x name=A")["q"])
         self.assertEqual(trail.parse("step=equipped id=2825 guid=1 copper=0 by=- name=Bow")["by"], None)
+        self.assertEqual(trail.parse("step=unworn id=2164 guid=5154778 copper=0 by=- q=4 name=Gut Ripper")["step"], "unworn")
         for bad in ("", "step=sold id=x guid=1 name=A", "step=stolen id=1 guid=1 name=A", "id=1 guid=1 name=A"):
             self.assertIsNone(trail.parse(bad), bad)
 

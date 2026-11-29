@@ -53,7 +53,7 @@ const VIVANT_WORDS = {
     realNow: "Real groups in instances", simNow: "Simulated dungeons", bgNow: "Battlegrounds and arenas", bgSimOff: "Simulated battlegrounds: off.", bgSimTitle: "Simulated",
     noRealBg: "Nobody in a battleground or an arena right now.", lastReal: "Last real runs", lastSim: "Last simulated runs",
     lootTitle: "Loot: the bots' latest finds", lootLevel: (c, l) => c + " · level " + l,
-    fate: { looted: "in the bag", equipped: "worn", listed: "at the auction house", sold: "sold", expired: "auction expired",
+    fate: { looted: "in the bag", equipped: "worn", unworn: "unworn", listed: "at the auction house", sold: "sold", expired: "auction expired",
       vendor: "sold to a vendor", disenchanted: "disenchanted", destroyed: "destroyed", unknown: "unknown" },
     fateBy: { player: "to a player", bot: "to a bot", ahbot: "to the AH bot" },
     fateHelp: "What became of it (CoA Economy): unknown when the item left the paths that are followed (a trade, a mail…).",
@@ -157,7 +157,7 @@ const VIVANT_WORDS = {
     realNow: "Groupes réels en instance", simNow: "Donjons simulés", bgNow: "Champs de bataille et arènes", bgSimOff: "BG simulés : coupés.", bgSimTitle: "Simulés",
     noRealBg: "Personne en champ de bataille ou en arène en ce moment.", lastReal: "Derniers runs réels", lastSim: "Derniers runs simulés",
     lootTitle: "Butin : les dernières trouvailles des bots", lootLevel: (c, l) => c + " · niveau " + l,
-    fate: { looted: "au sac", equipped: "porté", listed: "à l’hôtel des ventes", sold: "vendu", expired: "enchère expirée",
+    fate: { looted: "au sac", equipped: "porté", unworn: "retiré", listed: "à l’hôtel des ventes", sold: "vendu", expired: "enchère expirée",
       vendor: "vendu au marchand", disenchanted: "désenchanté", destroyed: "détruit", unknown: "inconnu" },
     fateBy: { player: "à un joueur", bot: "à un bot", ahbot: "au bot de l’HV" },
     fateHelp: "Ce qu’il est devenu (CoA Economy) : inconnu quand l’objet a quitté les chemins suivis (un échange, un courrier…).",
@@ -796,7 +796,7 @@ function lootFate(w, f) {
     price + by + "</span>";
 }
 // The trails kept, by last step: how many and the gold, rares and epics side by side (the quality select hides the rares).
-const FATE_STEPS = ["looted", "equipped", "listed", "sold", "expired", "vendor", "disenchanted", "destroyed"];
+const FATE_STEPS = ["looted", "equipped", "unworn", "listed", "sold", "expired", "vendor", "disenchanted", "destroyed"];
 function lootSummary(w, summary) {
   const cols = [["3", w.fateRare], ["4", w.fateEpic]].filter(c => Number(c[0]) >= LOOT_MIN && summary[c[0]]);
   if (!cols.length) return "";
