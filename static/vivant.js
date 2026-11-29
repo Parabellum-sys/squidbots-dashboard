@@ -783,7 +783,7 @@ function vivantLoot(body, w) {
 // (the user: "Non, bleu et épique"); the quality choice applies to the world's finds, and "epic" to every place. The server
 // keeps 100 finds for each place and quality step (vivant.py keep_loot), so an epic filter is not cut to the 100 newest finds.
 let LOOT_WHERE = "", LOOT_MIN = 3;
-// The badge of a find followed by CoA Economy 3.5 (item trail): its last step, the price when there is one, the buyer.
+// The badge of a find followed by CoA Economy 3.4 (item trail): its last step, the price when there is one, the buyer.
 function lootFate(w, f) {
   if (!f) return "";
   const price = f.copper && ["listed", "sold", "vendor"].includes(f.step) ? " " + goldOnly(f.copper) : "";

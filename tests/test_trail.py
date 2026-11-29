@@ -1,4 +1,4 @@
-"""What became of each epic (CoA Economy 3.5 item trail): webapp/trail.py and its place in Living world's loot card."""
+"""What became of each epic (CoA Economy 3.4 item trail): webapp/trail.py and its place in Living world's loot card."""
 import json
 import os
 import sys
@@ -62,8 +62,21 @@ class TrailTest(unittest.TestCase):
         items = reader.read(self.folder, now=T + 10)
         self.assertEqual((items[1]["step"], items[2]["step"]), ("equipped", "looted"))
 
+    def test_repeated_steps(self):
+        """A second "equipped" (a login) or "vendor" for the same guid: one trail, the newest step wins, no error."""
+        self.write([item(T, "Kael", "step=looted id=5 guid=9 copper=0 by=- name=E"),
+                    item(T + 10, "Kael", "step=equipped id=5 guid=9 copper=0 by=- name=E"),
+                    item(T + 900, "Kael", "step=equipped id=5 guid=9 copper=0 by=- name=E"),
+                    item(T + 2000, "Kael", "step=vendor id=5 guid=9 copper=1500 by=- name=E"),
+                    item(T + 2001, "Kael", "step=vendor id=5 guid=9 copper=1600 by=- name=E")])
+        items = trail.ItemTrail(self.store).read(self.folder, now=T + 3000)
+        self.assertEqual(list(items), [9])
+        self.assertEqual((items[9]["step"], items[9]["copper"], items[9]["looted"]), ("vendor", 1600, T))
+        got = trail.fates([{"bot": "Kael", "itemId": 5, "ts": T, "quality": 4}], items, T, {5: 2})
+        self.assertEqual(got[0]["step"], "vendor")
+
     def test_no_item_lines(self):
-        """A module before 3.5: events.jsonl without kind "item", or no file at all: nothing, no badge."""
+        """A module before 3.4: events.jsonl without kind "item", or no file at all: nothing, no badge."""
         self.write([other(T), other(T + 1)])
         reader = trail.ItemTrail(self.store)
         self.assertEqual(reader.read(self.folder, now=T), {})

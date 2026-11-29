@@ -65,7 +65,7 @@ class Vivant:
         self.dbc = dbc.Tables(dbc_dir) if dbc_dir else None     # Map.dbc: the dungeons' names
         self.loot = (None, None)    # ((mtime, size) of BotLoot.log, its finds named)
         self.journal = LootJournal(ctx.file("vivant-loot.json"))    # the finds kept, read on from where it stopped
-        self.trail = trail.ItemTrail(ctx.file("vivant-trail.json"))   # what became of each epic (CoA Economy 3.5)
+        self.trail = trail.ItemTrail(ctx.file("vivant-trail.json"))   # what became of each epic (CoA Economy 3.4)
         self.bonding = {}   # item entry -> item_template.bonding, for the finds that may get an "unknown" badge
         self.formulas = enchanters.Formulas(query, (getattr(ctx, "db", None) or {}).get("world"), self.dbc)     # the rare enchanting formulas, read once
         self.enchanters = enchanters.Enchanters(ctx, query, self.formulas)          # ranking and feed, every 10 minutes
@@ -484,7 +484,7 @@ class Vivant:
     def _events(self, keep=200):
         """The newest lines of events.jsonl, newest first, topped up from events.jsonl.1 just after a rotation;
         None when the module writes none (AiPlayerbot.CoaWorld.Events.Enable off). The item steps (kind "item",
-        CoA Economy 3.5) are left out: they are the loot card's badges, and many of them would push the rest out."""
+        CoA Economy 3.4) are left out: they are the loot card's badges, and many of them would push the rest out."""
         path = os.path.join(self.dir, "events.jsonl")
         journal = lambda row: row.get("kind") != "item"     # noqa: E731
         rows = tail_jsonl(path, keep, JOURNAL_SPAN, journal)
@@ -493,7 +493,7 @@ class Vivant:
         return rows
 
     def _with_fates(self, loot, now):
-        """The loot card's finds, each with its badge ("fate") when CoA Economy 3.5 follows the item. Copies: the
+        """The loot card's finds, each with its badge ("fate") when CoA Economy 3.4 follows the item. Copies: the
         finds kept on disk stay as they are."""
         if not loot or not loot.get("rows") or loot.get("demo"):
             return loot

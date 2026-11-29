@@ -1,12 +1,12 @@
-"""What became of each epic a bot found (CoA Economy 3.5, item trail): looted, equipped, put up at the auction house,
+"""What became of each epic a bot found (CoA Economy 3.4, item trail): looted, equipped, put up at the auction house,
 sold, expired, sold to a vendor, disenchanted or destroyed.
 
-The module writes one line of events.jsonl per step, kind "item" (CoA Economy coa-3.5-eco-epics, format fixed by
+The module writes one line of events.jsonl per step, kind "item" (CoA Economy for CoA Bots 3.4, format fixed by
 tests/coa_item_trail_rules.cpp):
     {"at": 1764300000, "kind": "item", "bot": "Bollaine", "text": "step=sold id=2825 guid=4812345 copper=325000 by=player name=Bow of Searing Arrows"}
 The name comes last since it holds spaces. guid ties the steps of one item together. events.jsonl turns over at 5 MB
 and only events.jsonl.1 is kept: a sale days after the loot can fall two turns later, so the trail is kept here, on
-disk, read on from where it stopped. A module before 3.5 writes no such line: no trail, no badge, nothing else changes.
+disk, read on from where it stopped. A module before 3.4 writes no such line: no trail, no badge, nothing else changes.
 """
 import json
 import os
@@ -138,7 +138,7 @@ def fates(rows, items, since, bonding=None):
     step has the same bot and item and is the closest in time (MATCH_S at most), each trail once. A find with no trail
     is "unknown" only when the module was already following items at that time and the item is an epic or better bound
     when equipped (`bonding`: entry -> item_template.bonding): the item left the paths the module follows. Any other
-    find gets no badge (a bound item, a rare the module does not follow, a module before 3.5)."""
+    find gets no badge (a bound item, a rare the module does not follow, a module before 3.4)."""
     by_key = {}
     for guid, item in items.items():
         if item.get("looted"):
