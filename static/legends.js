@@ -1,6 +1,6 @@
 /* IA Legends (CoA Bots 3.4.1): the legends the CoA Mind bots know and praise, opened from the Minds page.
- * Shipped legends come with the package; what the player adds, edits or deletes is kept apart, so an update never
- * undoes it (a deleted legend stays, marked deleted, with Restore). Private page (never in the public copy).
+ * The module's table holds both: an update rewrites only the rows still shipped, so what the player edits or deletes
+ * stays (a deleted shipped legend stays listed, marked deleted, with Restore). Private page (never in the public copy).
  * Server side: webapp/legends.py, GET /api/legends and POST /api/legends/{add,edit,delete,restore}.
  * Everything here is player text that ends up in a prompt: always esc(), never innerHTML of a raw value. */
 const LEGENDS_WORDS = {
@@ -11,11 +11,11 @@ const LEGENDS_WORDS = {
     name: "Name", aliases: "Aliases", aliasesHelp: "separated by commas", text: "Story", textHelp: "2 or 3 sentences",
     state: "State", states: { shipped: "shipped", edited: "edited", deleted: "deleted", added: "yours" },
     add: "Add", edit: "Edit", save: "Save", cancel: "Cancel", del: "Delete", restore: "Restore the shipped text",
-    empty: "No legend yet.", noShipped: "The shipped list is not there yet (it comes with CoA Bots 3.4.1): you can add your own.",
+    empty: "No legend yet.", missing: "The legends table is not in the database yet: it comes with CoA Bots 3.4.1 (the module creates it when it starts).",
     shippedText: "Shipped text: ", left: n => n + " left", saved: "Saved.",
     confirmDelete: name => "Delete the legend " + name + "? It stays in the list, marked deleted, and can be restored.",
-    confirmOwn: name => "Delete your legend " + name + "? It was not shipped, so it is gone for good.",
-    whenApplied: "The bots read the list when the module starts or reloads (Apply now on the Minds page).",
+    confirmOwn: name => "Delete your legend " + name + "? It was not shipped, so it cannot be restored.",
+    whenApplied: "The bots read the list again within a minute: no restart needed.",
   },
   fr: {
     open: "IA Legends", back: "← Minds", title: "IA Legends",
@@ -24,11 +24,11 @@ const LEGENDS_WORDS = {
     name: "Nom", aliases: "Alias", aliasesHelp: "séparés par des virgules", text: "Histoire", textHelp: "2 ou 3 phrases",
     state: "État", states: { shipped: "livrée", edited: "éditée", deleted: "supprimée", added: "à toi" },
     add: "Ajouter", edit: "Modifier", save: "Enregistrer", cancel: "Annuler", del: "Supprimer", restore: "Restaurer le texte livré",
-    empty: "Aucune légende pour l’instant.", noShipped: "La liste livrée n’est pas encore là (elle vient avec CoA Bots 3.4.1) : tu peux ajouter les tiennes.",
+    empty: "Aucune légende pour l’instant.", missing: "La table des légendes n’est pas encore dans la base : elle vient avec CoA Bots 3.4.1 (le module la crée à son démarrage).",
     shippedText: "Texte livré : ", left: n => n + " restants", saved: "Enregistré.",
     confirmDelete: name => "Supprimer la légende " + name + " ? Elle reste dans la liste, marquée supprimée, et peut être restaurée.",
-    confirmOwn: name => "Supprimer ta légende " + name + " ? Elle n’était pas livrée : elle disparaît pour de bon.",
-    whenApplied: "Les bots lisent la liste au démarrage du module ou quand il recharge (Appliquer maintenant, page Minds).",
+    confirmOwn: name => "Supprimer ta légende " + name + " ? Elle n’était pas livrée : elle ne pourra pas être restaurée.",
+    whenApplied: "Les bots relisent la liste en moins d’une minute : pas besoin de redémarrer.",
   },
 };
 // The server's messages (webapp/legends.py), in French; the limits are the module's.
@@ -74,14 +74,17 @@ function renderLegends() {
   if (!host) return;
   const w = legendsWords();
   const top = '<div class="mind-row"><button class="btn small" type="button" id="legendsBack">' + esc(w.back) + "</button></div>";
-  if (!LEGENDS || LEGENDS.error) {
+  if (!LEGENDS || LEGENDS.error || LEGENDS.missing) {
+    if (LEGENDS && LEGENDS.missing) {
+      host.innerHTML = top + '<section class="card"><h2>' + esc(w.title) + '</h2><p class="meta">' + esc(w.intro) + '</p><p class="warn">' + esc(w.missing) + "</p></section>";
+      return;
+    }
     host.innerHTML = top + '<section class="card"><p class="empty">' + esc((LEGENDS && LEGENDS.error) || "…") + "</p></section>";
     return;
   }
   const rows = LEGENDS.rows.map(r => legendRow(w, r)).join("");
   // the list first, then the form to add one (the note under the list tells what a change did)
   host.innerHTML = top + '<section class="card"><h2>' + esc(w.title) + '</h2><p class="meta">' + esc(w.intro) + "</p>"
-    + (LEGENDS.shipped ? "" : '<p class="warn">' + esc(w.noShipped) + "</p>")
     + (rows ? '<table class="legends"><thead><tr><th>' + esc(w.name) + "</th><th>" + esc(w.aliases) + "</th><th>"
       + esc(w.text) + "</th><th>" + esc(w.state) + "</th><th></th></tr></thead><tbody>" + rows + "</tbody></table>"
       : '<p class="empty">' + esc(w.empty) + "</p>")

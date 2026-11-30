@@ -1,23 +1,48 @@
-"""IA Legends: the merge of the shipped list and the player's layer, the limits, the tombstones (made-up legends)."""
-import json
-import os
-import tempfile
+"""IA Legends on the module's table (made-up legends): a fake mysql on SQLite, the same queries."""
+import re
+import sqlite3
 import unittest
 
 from webapp import legends
 
-SHIPPED = {"legends": [
-    {"key": "aldo-rex", "name": "Aldo Rex", "aliases": ["Aldo"], "text": "Held the bridge alone for a whole night."},
-    {"key": "mira-vale", "name": "Mira Vale", "aliases": [], "text": "Mapped every cave of the old coast."},
-]}
+
+class FakeMysql:
+    """squidbots.mysql over SQLite: rows of strings, NULL as "NULL", the hex literals of armory.sql_value."""
+
+    def __init__(self, table=True):
+        self.db = sqlite3.connect(":memory:")
+        if table:
+            self.db.execute("CREATE TABLE playerbots_coa_mind_legends (slug TEXT PRIMARY KEY, name TEXT, aliases TEXT, topo TEXT,"
+                            " state TEXT, shipped_name TEXT, shipped_aliases TEXT, shipped_topo TEXT, updated_at INT)")
+
+    def __call__(self, sql):
+        sql = sql.replace("acore_playerbots.", "")
+        sql = re.sub(r"_utf8mb4 X'([0-9a-f]*)'", r"CAST(X'\1' AS TEXT)", sql)
+        try:
+            rows = self.db.execute(sql).fetchall()
+        except sqlite3.OperationalError as error:
+            raise RuntimeError("ERROR 1146 (42S02): " + str(error))
+        self.db.commit()
+        return [["NULL" if v is None else str(v) for v in row] for row in rows]
+
+    def ship(self, slug, name, aliases, topo):
+        """What the module's update does: shipped_* always, name/aliases/topo only while the row is shipped."""
+        old = self.db.execute("SELECT state FROM playerbots_coa_mind_legends WHERE slug=?", (slug,)).fetchone()
+        if old is None:
+            self.db.execute("INSERT INTO playerbots_coa_mind_legends VALUES (?,?,?,?,'shipped',?,?,?,1)",
+                            (slug, name, aliases, topo, name, aliases, topo))
+        else:
+            self.db.execute("UPDATE playerbots_coa_mind_legends SET shipped_name=?, shipped_aliases=?, shipped_topo=? WHERE slug=?",
+                            (name, aliases, topo, slug))
+            self.db.execute("UPDATE playerbots_coa_mind_legends SET name=?, aliases=?, topo=? WHERE slug=? AND state='shipped'",
+                            (name, aliases, topo, slug))
 
 
-def folder_with(shipped=SHIPPED):
-    folder = tempfile.mkdtemp()
-    if shipped is not None:
-        with open(os.path.join(folder, legends.STORE["shipped"]), "w", encoding="utf-8") as handle:
-            json.dump(shipped, handle)
-    return folder
+def shipped_db():
+    db = FakeMysql()
+    db.ship("aldo-rex", "Aldo Rex", "Aldo|Bridgekeeper", "Held the bridge alone for a whole night.")
+    db.ship("mira-vale", "Mira Vale", "", "Mapped every cave of the old coast.")
+    return db
 
 
 def states(payload):
@@ -32,66 +57,67 @@ class CleanTest(unittest.TestCase):
         self.assertEqual(sorted(errors), ["aliases", "name", "text"])
         _, errors = legends.clean({"name": "", "text": ""})
         self.assertEqual(sorted(errors), ["name", "text"])
-        # markup is kept as text (the page escapes it), never interpreted here
-        self.assertEqual(legends.clean({"name": "<b>A</b>", "text": "x"})[0]["name"], "<b>A</b>")
-
-    def test_key(self):
-        self.assertEqual(legends.make_key("Élise d'Or"), "elise-d-or")
-        self.assertEqual(legends.make_key("Aldo Rex", {"aldo-rex", "aldo-rex-2"}), "aldo-rex-3")
-        self.assertEqual(legends.make_key("!!!"), "legend")
+        # what the module strips is stripped here too, so the page shows what is kept; "|" joins the aliases
+        self.assertEqual(legends.clean({"name": "<b>A</b>", "aliases": ["x|y"], "text": 'say {"hi"} `\\'})[0],
+                         {"name": "bA/b", "aliases": ["xy"], "text": "say hi"})
 
 
-class LayerTest(unittest.TestCase):
+class TableTest(unittest.TestCase):
     def test_edit_delete_restore(self):
-        folder = folder_with()
-        store = legends.Legends(folder, os.path.join(folder, "backups"))
+        db = shipped_db()
+        store = legends.Legends(db, {"playerbots": "acore_playerbots"})
         self.assertEqual(states(store.payload()), {"aldo-rex": "shipped", "mira-vale": "shipped"})
         got, errors = store.change("edit", {"key": "aldo-rex", "name": "Aldo Rex", "aliases": ["Aldo"], "text": "New text."}, now=5)
         self.assertIsNone(errors)
         row = [r for r in got["rows"] if r["key"] == "aldo-rex"][0]
-        self.assertEqual((row["state"], row["text"], row["shipped"]["text"]), ("edited", "New text.", "Held the bridge alone for a whole night."))
+        self.assertEqual((row["state"], row["text"], row["shipped"]["text"]),
+                         ("edited", "New text.", "Held the bridge alone for a whole night."))
         got, _ = store.change("delete", {"key": "mira-vale"}, now=6)
-        self.assertEqual(states(got)["mira-vale"], "deleted")
+        mira = [r for r in got["rows"] if r["key"] == "mira-vale"][0]
+        self.assertEqual((mira["state"], mira["name"]), ("deleted", "Mira Vale"))
+        self.assertEqual(db("SELECT COUNT(*) FROM playerbots_coa_mind_legends")[0][0], "2")   # a tombstone, no DELETE
         got, _ = store.change("restore", {"key": "aldo-rex"})
         self.assertEqual(states(got)["aldo-rex"], "shipped")
-        self.assertTrue(os.listdir(os.path.join(folder, "backups")))
-        # edited back to the shipped text: no player entry left
-        store.change("edit", {"key": "mira-vale", "name": "Mira Vale", "aliases": [], "text": "Mapped every cave of the old coast."})
-        self.assertEqual(legends.read_player(store.player_path), {})
+        self.assertEqual([r for r in got["rows"] if r["key"] == "aldo-rex"][0]["aliases"], ["Aldo", "Bridgekeeper"])
+        got, _ = store.change("restore", {"key": "mira-vale"})
+        self.assertEqual(states(got)["mira-vale"], "shipped")
+        # edited back to the shipped text: shipped again, so the next update rewrites it
+        store.change("edit", {"key": "mira-vale", "name": "Mira Vale", "aliases": [], "text": "x"})
+        got, _ = store.change("edit", {"key": "mira-vale", "name": "Mira Vale", "aliases": [],
+                                       "text": "Mapped every cave of the old coast."})
+        self.assertEqual(states(got)["mira-vale"], "shipped")
 
     def test_update_never_undoes_the_player(self):
-        folder = folder_with()
-        store = legends.Legends(folder)
+        db = shipped_db()
+        store = legends.Legends(db, {})
         store.change("edit", {"key": "aldo-rex", "name": "Aldo Rex", "aliases": [], "text": "Mine."})
         store.change("delete", {"key": "mira-vale"})
-        got, _ = store.change("add", {"name": "Toma Brin", "aliases": "Toma", "text": "Baked bread for the whole camp."})
-        self.assertEqual(states(got)["toma-brin"], "added")
-        # an update ships new texts for both, and a new legend
-        update = {"legends": SHIPPED["legends"] + [{"key": "sela-dorn", "name": "Sela Dorn", "text": "Tamed the storm."}]}
-        update["legends"][0] = dict(update["legends"][0], text="Changed by the update.")
-        with open(store.shipped_path, "w", encoding="utf-8") as handle:
-            json.dump(update, handle)
+        got, _ = store.change("add", {"name": "Toma Brin", "aliases": "Toma", "text": "Baked bread for the whole camp."}, now=1700)
+        self.assertEqual(states(got)["user-1700"], "added")
+        got, _ = store.change("add", {"name": "Sela Dorn", "text": "Tamed the storm."}, now=1700)
+        self.assertIn("user-1700-2", states(got))
+        db.ship("aldo-rex", "Aldo Rex", "Aldo", "Changed by the update.")
+        db.ship("mira-vale", "Mira Vale", "", "Changed too.")
+        db.ship("nel-ash", "Nel Ash", "", "A new one.")
         rows = {r["key"]: r for r in store.payload()["rows"]}
-        self.assertEqual((rows["aldo-rex"]["state"], rows["aldo-rex"]["text"]), ("edited", "Mine."))
-        self.assertEqual(rows["mira-vale"]["state"], "deleted")
-        self.assertEqual((rows["sela-dorn"]["state"], rows["toma-brin"]["state"]), ("shipped", "added"))
+        self.assertEqual((rows["aldo-rex"]["state"], rows["aldo-rex"]["text"], rows["aldo-rex"]["shipped"]["text"]),
+                         ("edited", "Mine.", "Changed by the update."))
+        self.assertEqual((rows["mira-vale"]["state"], rows["nel-ash"]["state"], rows["user-1700"]["state"]),
+                         ("deleted", "shipped", "added"))
 
     def test_errors_and_own_legend(self):
-        store = legends.Legends(folder_with(None))
+        self.assertEqual(legends.Legends(FakeMysql(table=False), {}).payload()["missing"], True)
+        store = legends.Legends(FakeMysql(), {})
         self.assertEqual(store.payload()["rows"], [])
         self.assertIn("name", store.change("add", {"name": "", "text": "x"})[1])
         self.assertIn("key", store.change("edit", {"key": "nope", "name": "A", "text": "b"})[1])
-        got, _ = store.change("add", {"name": "Toma Brin", "text": "Bread."})
-        self.assertIn("key", store.change("restore", {"key": "toma-brin"})[1])
-        got, _ = store.change("delete", {"key": "toma-brin"})   # the player's own: gone, nothing shipped to keep out
+        self.assertIn("key", store.change("edit", {"key": "x' OR 1=1 --", "name": "A", "text": "b"})[1])
+        store.change("add", {"name": "Toma Brin", "text": "Bread."}, now=9)
+        self.assertIn("key", store.change("restore", {"key": "user-9"})[1])
+        got, _ = store.change("delete", {"key": "user-9"})   # the player's own: hidden, the row stays
         self.assertEqual(got["rows"], [])
+        self.assertIn("key", store.change("delete", {"key": "user-9"})[1])
         self.assertIn("action", store.change("burn", {})[1])
-
-    def test_bad_files(self):
-        folder = folder_with({"legends": [{"key": "Bad Key", "name": "X", "text": "y"}, {"key": "ok", "name": "", "text": "y"}, "junk"]})
-        with open(os.path.join(folder, legends.STORE["player"]), "w", encoding="utf-8") as handle:
-            handle.write('{"legends": [{"key": "ok2", "state": "weird"}, 3]}')
-        self.assertEqual(legends.Legends(folder).payload()["rows"], [])
 
 
 if __name__ == "__main__":

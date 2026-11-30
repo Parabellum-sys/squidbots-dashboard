@@ -1682,8 +1682,8 @@ def minds_payload(ctx, player="", offset=0):
 
 
 def legends_store(ctx):
-    """IA Legends of a realm: the shipped list and the player's layer, in its config folder (backups with the settings')."""
-    return legends.Legends(ctx.config_dir, os.path.join(CONFIG_BACKUPS, ctx.realm.key))
+    """IA Legends of a realm: the module's table in its playerbots database (shipped and player's rows, by state)."""
+    return legends.Legends(mysql, dict(ctx.db, playerbots=ctx.db.get("playerbots") or DB.get("playerbots") or "acore_playerbots"))
 
 
 def minds_write(ctx, changes):

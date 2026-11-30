@@ -1,46 +1,34 @@
 """IA Legends (CoA Bots 3.4.1): the legends the CoA Mind bots know, praised when a player names one.
 
-Two sources, so that an update never undoes what the player did:
-- the SHIPPED list comes with the package and is replaced by each update;
-- the PLAYER layer, written by this page only: an entry per legend the player added, edited or deleted. A deleted
-  legend stays there as a tombstone, so an update that ships it again does not bring it back.
-The merge: the player's entry wins; a shipped legend the player never touched is shown as shipped; a legend shipped
-by an update is simply added. Restore removes the player's entry, so the shipped text shows again.
-
-Each legend: key (stable, a-z 0-9 _ -), name, aliases, text. It is player text that ends up in a prompt and in HTML:
-clean() bounds it and strips the control characters; the page escapes it.
-The storage format (where the two sources live) is set by the module; STORE below is the one place that knows it.
+The module's table, acore_playerbots.playerbots_coa_mind_legends (format fixed by CoA IA MIND, 30/11):
+  slug VARCHAR(48) PK | name VARCHAR(32) | aliases VARCHAR(160) joined by "|" | topo VARCHAR(300)
+  | state ENUM('shipped','edited','deleted') | shipped_name / shipped_aliases / shipped_topo NULL | updated_at INT
+An update always rewrites shipped_*, and name/aliases/topo only where state is still 'shipped': what the player
+edited or deleted is never undone. A deleted row is never DELETEd, it stays as a tombstone. The module reads the
+rows whose state is not 'deleted' every 60 s: nothing to reload.
+The page's states: shipped; edited (a shipped legend the player changed); yours (state 'edited', no shipped_*: the
+player added it); deleted (a shipped one, listed so it can be restored; the player's own deleted ones are hidden).
+It is player text that ends up in a prompt and in HTML: clean() keeps it on one line, bounded, without the
+characters the module strips ({}[]<>"`\\ and the control characters), so the player sees what will be kept; the
+page escapes it, and every value goes into SQL as a hex literal (armory.sql_value).
 """
-import json
-import os
 import re
-import shutil
 import time
 import unicodedata
 
-NAME_MAX, ALIAS_MAX, ALIASES_MAX, TEXT_MAX = 24, 24, 5, 300
-STATES = ("shipped", "edited", "deleted", "added")
-KEY_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
+from webapp.armory import sql_value
 
-# Where the two sources live, relative to the realm's config folder (to align with the module's format).
-STORE = {"shipped": "coamind-legends.json", "player": "coamind-legends.player.json"}
+TABLE = "playerbots_coa_mind_legends"
+NAME_MAX, ALIAS_MAX, ALIASES_MAX, TEXT_MAX = 24, 24, 5, 300
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
+STRIPPED = set('{}[]<>"`\\|')     # the module's list, and "|" which joins the aliases
 
 
 def _line(value, limit):
-    """One line of text: no control characters (newlines included), spaces folded, at most `limit` characters."""
-    text = "".join(" " if unicodedata.category(c).startswith("C") else c for c in str(value or ""))
+    """One line of text: no control characters (newlines included) nor the stripped ones, spaces folded."""
+    text = "".join(" " if unicodedata.category(c).startswith("C") else "" if c in STRIPPED else c for c in str(value or ""))
     text = re.sub(r"\s+", " ", text).strip()
     return text, len(text) > limit
-
-
-def make_key(name, taken=()):
-    """A stable key from a name: ASCII lower case, accents dropped; -2, -3… when it is taken."""
-    base = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
-    base = re.sub(r"[^a-z0-9]+", "-", base).strip("-")[:40] or "legend"
-    key, n = base, 2
-    while key in taken:
-        key, n = "%s-%d" % (base, n), n + 1
-    return key
 
 
 def clean(entry):
@@ -73,126 +61,93 @@ def clean(entry):
     return {"name": name, "aliases": aliases, "text": text}, errors
 
 
-def _read(path):
-    try:
-        with open(path, encoding="utf-8-sig") as handle:
-            doc = json.load(handle)
-    except FileNotFoundError:
+def _null(value):
+    return None if value in (None, "NULL") else value
+
+
+def _aliases(value):
+    return [a for a in (value or "").split("|") if a]
+
+
+def row_of(fields):
+    """A table row (mysql -B: strings, NULL as "NULL") as the page shows it, or None when it is not listed."""
+    slug, name, aliases, topo, state, s_name, s_aliases, s_topo, at = (list(fields) + [None] * 9)[:9]
+    s_name = _null(s_name)
+    if not SLUG_RE.match(slug or "") or state not in ("shipped", "edited", "deleted"):
         return None
-    return doc
-
-
-def read_shipped(path):
-    """The shipped list: {key: legend}; a legend without a valid key or name is skipped."""
-    doc = _read(path)
-    items = doc.get("legends") if isinstance(doc, dict) else doc
-    out = {}
-    for item in items if isinstance(items, list) else []:
-        if isinstance(item, dict) and KEY_RE.match(str(item.get("key") or "")):
-            legend, errors = clean(item)
-            if "name" not in errors:
-                out[item["key"]] = legend
-    return out
-
-
-def read_player(path):
-    """The player layer: {key: {"state", "at", and name/aliases/text unless deleted}}."""
-    doc = _read(path)
-    items = doc.get("legends") if isinstance(doc, dict) else None
-    out = {}
-    for item in items if isinstance(items, list) else []:
-        if not isinstance(item, dict) or not KEY_RE.match(str(item.get("key") or "")) \
-                or item.get("state") not in ("edited", "deleted", "added"):
-            continue
-        entry = {"state": item["state"], "at": int(item.get("at") or 0)}
-        if item["state"] != "deleted":
-            legend, errors = clean(item)
-            if errors:
-                continue
-            entry.update(legend)
-        out[item["key"]] = entry
-    return out
-
-
-def merge(shipped, player):
-    """The list the page shows, sorted by name: key, name, aliases, text, state, at, and shipped (the shipped text,
-    for a legend the player edited or deleted, so Restore can show what it brings back)."""
-    rows = []
-    for key in set(shipped) | set(player):
-        mine, base = player.get(key), shipped.get(key)
-        if mine is None:
-            rows.append(dict(base, key=key, state="shipped", at=0))
-            continue
-        if mine["state"] == "deleted":
-            row = dict(base or {"name": key, "aliases": [], "text": ""}, key=key, state="deleted", at=mine["at"])
-        else:
-            # an "added" legend that an update now ships under the same key stays the player's: shown as edited
-            state = "edited" if base is not None else "added"
-            row = dict({k: mine[k] for k in ("name", "aliases", "text")}, key=key, state=state, at=mine["at"])
-        if base is not None:
-            row["shipped"] = base
-        rows.append(row)
-    return sorted(rows, key=lambda r: (r["name"].lower(), r["key"]))
+    if state == "deleted" and s_name is None:
+        return None                                  # the player's own legend, deleted: nothing to restore
+    row = {"key": slug, "name": name or "", "aliases": _aliases(aliases), "text": topo or "", "at": int(at or 0)}
+    if s_name is not None:
+        row["shipped"] = {"name": s_name, "aliases": _aliases(_null(s_aliases)), "text": _null(s_topo) or ""}
+    row["state"] = "added" if state == "edited" and s_name is None else state
+    if state == "deleted":
+        row.update(row["shipped"])                   # a tombstone shows what Restore brings back
+    return row
 
 
 class Legends:
-    """The two sources of one realm (its config folder), and the writes of the page."""
+    """The legends of one realm's database. query: squidbots.mysql (rows of strings); db: the realm's databases."""
 
-    def __init__(self, folder, backups=None):
-        self.shipped_path = os.path.join(folder, STORE["shipped"])
-        self.player_path = os.path.join(folder, STORE["player"])
-        self.backups = backups
+    def __init__(self, query, db):
+        self.query = query
+        self.table = "%s.%s" % ((db or {}).get("playerbots") or "acore_playerbots", TABLE)
 
     def payload(self):
-        shipped, player = read_shipped(self.shipped_path), read_player(self.player_path)
-        return {"rows": merge(shipped, player), "shipped": os.path.exists(self.shipped_path),
-                "limits": {"name": NAME_MAX, "alias": ALIAS_MAX, "aliases": ALIASES_MAX, "text": TEXT_MAX}}
+        limits = {"name": NAME_MAX, "alias": ALIAS_MAX, "aliases": ALIASES_MAX, "text": TEXT_MAX}
+        try:
+            fields = self.query("SELECT slug, name, aliases, topo, state, shipped_name, shipped_aliases, shipped_topo, "
+                                "updated_at FROM %s" % self.table)
+        except Exception as error:  # noqa: BLE001  CoA Bots before 3.4.1: no table yet (ERROR 1146); else the error
+            text = (str(error).splitlines() or [""])[0][:160]
+            return {"rows": [], "missing": "1146" in text, "error": None if "1146" in text else text, "limits": limits}
+        rows = [r for r in (row_of(f) for f in fields) if r]
+        def order(row):   # by name, accents aside (Élise next to Elise, not after Z)
+            return unicodedata.normalize("NFKD", row["name"]).encode("ascii", "ignore").decode().lower(), row["key"]
+        return {"rows": sorted(rows, key=order), "missing": False, "limits": limits}
+
+    def _get(self, slug):
+        found = self.query("SELECT slug, name, aliases, topo, state, shipped_name, shipped_aliases, shipped_topo, updated_at "
+                           "FROM %s WHERE slug = %s" % (self.table, sql_value(slug)))
+        return found[0] if found else None
 
     def change(self, action, body, now=None):
         """add / edit / delete / restore. Returns (payload, errors); errors stops the write."""
         now = int(now or time.time())
         body = body if isinstance(body, dict) else {}
-        shipped, player = read_shipped(self.shipped_path), read_player(self.player_path)
-        key = str(body.get("key") or "")
+        slug = str(body.get("key") or "")
         if action == "add":
             legend, errors = clean(body)
             if errors:
                 return None, errors
-            key = make_key(legend["name"], set(shipped) | set(player))
-            player[key] = dict(legend, state="added", at=now)
-        elif action in ("edit", "delete", "restore"):
-            if key not in shipped and key not in player:
-                return None, {"key": "No such legend."}
-            if action == "edit":
-                legend, errors = clean(body)
-                if errors:
-                    return None, errors
-                if key in shipped and legend == shipped[key]:
-                    player.pop(key, None)          # edited back to the shipped text: nothing of the player's left
-                else:
-                    player[key] = dict(legend, state="added" if key not in shipped else "edited", at=now)
-            elif action == "delete":
-                if key in shipped:
-                    player[key] = {"state": "deleted", "at": now}   # the tombstone: an update will not bring it back
-                else:
-                    player.pop(key, None)          # the player's own legend: nothing shipped to keep out
-            else:
-                if key not in shipped:
-                    return None, {"key": "Nothing shipped to restore."}
-                player.pop(key, None)
-        else:
+            slug, n = "user-%d" % now, 2
+            while self._get(slug):
+                slug, n = "user-%d-%d" % (now, n), n + 1
+            self.query("INSERT INTO %s (slug, name, aliases, topo, state, shipped_name, shipped_aliases, shipped_topo, "
+                       "updated_at) VALUES (%s, %s, %s, %s, 'edited', NULL, NULL, NULL, %d)" % (
+                           self.table, sql_value(slug), sql_value(legend["name"]), sql_value("|".join(legend["aliases"])),
+                           sql_value(legend["text"]), now))
+            return self.payload(), None
+        if action not in ("edit", "delete", "restore"):
             return None, {"action": "unknown action"}
-        self._write(player)
+        found = self._get(slug) if SLUG_RE.match(slug) else None
+        row = row_of(found) if found else None
+        if row is None:
+            return None, {"key": "No such legend."}
+        where = " WHERE slug = %s" % sql_value(slug)
+        if action == "edit":
+            legend, errors = clean(body)
+            if errors:
+                return None, errors
+            back = row.get("shipped") == legend      # edited back to the shipped text: shipped again
+            self.query("UPDATE %s SET name = %s, aliases = %s, topo = %s, state = '%s', updated_at = %d%s" % (
+                self.table, sql_value(legend["name"]), sql_value("|".join(legend["aliases"])), sql_value(legend["text"]),
+                "shipped" if back else "edited", now, where))
+        elif action == "delete":
+            self.query("UPDATE %s SET state = 'deleted', updated_at = %d%s" % (self.table, now, where))
+        else:
+            if "shipped" not in row:
+                return None, {"key": "Nothing shipped to restore."}
+            self.query("UPDATE %s SET name = shipped_name, aliases = shipped_aliases, topo = shipped_topo, "
+                       "state = 'shipped', updated_at = %d%s" % (self.table, now, where))
         return self.payload(), None
-
-    def _write(self, player):
-        if self.backups and os.path.exists(self.player_path):
-            os.makedirs(self.backups, exist_ok=True)
-            shutil.copy2(self.player_path, os.path.join(
-                self.backups, STORE["player"] + "." + time.strftime("%Y%m%d-%H%M%S")))
-        items = [dict({"key": key}, **entry) for key, entry in sorted(player.items())]
-        temp = self.player_path + ".tmp"
-        with open(temp, "w", encoding="utf-8", newline="\n") as handle:
-            json.dump({"version": 1, "legends": items}, handle, ensure_ascii=False, indent=1)
-            handle.write("\n")
-        os.replace(temp, self.player_path)
