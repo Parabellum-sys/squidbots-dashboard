@@ -49,8 +49,10 @@ def clean(entry):
         alias, too_long = _line(alias, ALIAS_MAX)
         if too_long:
             errors["aliases"] = "At most %d characters each." % ALIAS_MAX
-        if alias and alias.lower() not in seen:
-            seen.add(alias.lower())
+        # "=Name" counts only as written, case too (the module's rule): such aliases differ by their case
+        same = alias if alias.startswith("=") else alias.lower()
+        if alias and alias != "=" and same not in seen:
+            seen.add(same)
             aliases.append(alias)
     if len(aliases) > ALIASES_MAX:
         errors["aliases"] = "At most %d aliases." % ALIASES_MAX

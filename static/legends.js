@@ -8,7 +8,8 @@ const LEGENDS_WORDS = {
     open: "IA Legends", back: "← Minds", title: "IA Legends",
     intro: "Famous names the CoA Mind bots know: when a player names one, the bot sings its praise. "
       + "An update adds the new legends only: what you edit or delete here stays as you left it.",
-    name: "Name", aliases: "Aliases", aliasesHelp: "separated by commas", text: "Story", textHelp: "2 or 3 sentences",
+    name: "Name", aliases: "Aliases", aliasesHelp: "separated by commas",
+    asWritten: "=Name: only as written, case too. A name or alias of 5 letters or less also counts only as written.", text: "Story", textHelp: "2 or 3 sentences",
     state: "State", states: { shipped: "shipped", edited: "edited", deleted: "deleted", added: "yours" },
     add: "Add", edit: "Edit", save: "Save", cancel: "Cancel", del: "Delete", restore: "Restore the shipped text",
     empty: "No legend yet.", missing: "The legends table is not in the database yet: it comes with CoA Bots 3.4.1 (the module creates it when it starts).",
@@ -21,7 +22,8 @@ const LEGENDS_WORDS = {
     open: "IA Legends", back: "← Minds", title: "IA Legends",
     intro: "Des noms célèbres que les bots CoA Mind connaissent : quand un joueur en cite un, le bot en fait l’éloge. "
       + "Une mise à jour n’ajoute que les nouvelles légendes : ce que tu modifies ou supprimes ici reste comme tu l’as laissé.",
-    name: "Nom", aliases: "Alias", aliasesHelp: "séparés par des virgules", text: "Histoire", textHelp: "2 ou 3 phrases",
+    name: "Nom", aliases: "Alias", aliasesHelp: "séparés par des virgules",
+    asWritten: "=Nom : seulement tel qu’écrit, casse comprise. Un nom ou un alias de 5 lettres ou moins ne compte aussi que tel qu’écrit.", text: "Histoire", textHelp: "2 ou 3 phrases",
     state: "État", states: { shipped: "livrée", edited: "éditée", deleted: "supprimée", added: "à toi" },
     add: "Ajouter", edit: "Modifier", save: "Enregistrer", cancel: "Annuler", del: "Supprimer", restore: "Restaurer le texte livré",
     empty: "Aucune légende pour l’instant.", missing: "La table des légendes n’est pas encore dans la base : elle vient avec CoA Bots 3.4.1 (le module la crée à son démarrage).",
@@ -51,7 +53,8 @@ function legendForm(w, row, id) {
   return '<div class="legend-form" data-legend-form="' + esc(id) + '">'
     + '<label class="mind-field"><b>' + esc(w.name) + '</b><input data-legend="name" type="text" maxlength="' + lim.name + '" value="' + value("name") + '"></label>'
     + '<label class="mind-field"><b>' + esc(w.aliases) + '</b><input data-legend="aliases" type="text" maxlength="' + ((lim.alias + 2) * lim.aliases) + '" value="'
-    + value("aliases") + '"><span class="meta">' + esc(w.aliasesHelp) + "</span></label>"
+    + value("aliases") + '" title="' + esc(w.asWritten) + '"><span class="meta" title="' + esc(w.asWritten) + '">' + esc(w.aliasesHelp)
+    + " · " + esc(w.asWritten) + "</span></label>"
     + '<label class="mind-field legend-text"><b>' + esc(w.text) + '</b><textarea data-legend="text" rows="3" maxlength="' + lim.text + '">' + value("text")
     + '</textarea><span class="meta"><span data-legend-left>' + esc(w.left(lim.text - (row ? row.text.length : 0))) + "</span> · " + esc(w.textHelp) + "</span></label>"
     + '<div class="mind-row"><button class="btn" type="button" data-legend-save="' + esc(id) + '">' + esc(row ? w.save : w.add) + "</button>"

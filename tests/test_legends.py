@@ -58,6 +58,9 @@ class CleanTest(unittest.TestCase):
         self.assertEqual(sorted(errors), ["aliases", "name", "text"])
         _, errors = legends.clean({"name": "", "text": ""})
         self.assertEqual(sorted(errors), ["name", "text"])
+        # "=Name" counts only as written: two spellings stay, a bare "=" goes
+        self.assertEqual(legends.clean({"name": "Jealous Sound", "aliases": "=Jealous, =JEALOUS, =Jealous, =", "text": "x"})[0]["aliases"],
+                         ["=Jealous", "=JEALOUS"])
         # what the module strips is stripped here too, so the page shows what is kept; "|" joins the aliases
         self.assertEqual(legends.clean({"name": "<b>A</b>", "aliases": ["x|y"], "text": 'say {"hi"} `\\'})[0],
                          {"name": "bA/b", "aliases": ["xy"], "text": "say hi"})
