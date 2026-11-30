@@ -120,9 +120,13 @@ function mindsField(s, w) {
 function renderMinds() {
   const host = document.getElementById("mindsPage");
   if (!host) return;
+  if (typeof LEGENDS_OPEN !== "undefined" && LEGENDS_OPEN) { renderLegends(); return; }   // IA Legends, static/legends.js
   const w = mindsWords();
+  // IA Legends (static/legends.js): its button heads the page, even when the rest cannot be read
+  const legends = typeof legendsWords === "function"
+    ? '<div class="mind-row"><button class="btn" type="button" id="legendsOpen">' + esc(legendsWords().open) + "</button></div>" : "";
   if (!MINDS || MINDS.error) {
-    host.innerHTML = '<section class="card"><p class="empty">' + esc((MINDS && MINDS.error) || "…") + "</p></section>";
+    host.innerHTML = legends + '<section class="card"><p class="empty">' + esc((MINDS && MINDS.error) || "…") + "</p></section>";
     return;
   }
   const url = mindsSetting("AiPlayerbot.CoaMind.Url").value || "";
@@ -160,7 +164,7 @@ function renderMinds() {
     + '<div class="mind-row"><button class="btn" type="button" id="mindSave"' + (MINDS.file ? "" : " disabled") + ">" + esc(w.save) + "</button>"
     + (MINDS.console && MINDS.running ? '<button class="btn small" type="button" id="mindReload">' + esc(w.applyNow) + "</button>" : "")
     + '<span class="meta" id="mindNote">' + esc(MINDS_NOTE || "") + "</span></div></section>";
-  host.innerHTML = connection + settings
+  host.innerHTML = legends + connection + settings
     + '<div class="mind-row"><button class="btn small" type="button" id="mindRefresh">' + esc(w.refresh) + "</button>"
     + '<span class="meta" id="mindFresh">' + esc(mindsFreshText(w)) + "</span></div>"
     + '<div id="mindState">' + mindsState(w) + '</div><div id="mindMemory">' + mindsMemory(w) + "</div>";
@@ -314,10 +318,13 @@ document.addEventListener("submit", event => {
 // The state while the page is shown: every 15 s (the module writes mind.json every 10 s while it is watched).
 function showMindsPage(page) {
   clearInterval(mindsTimer);
-  if (page !== "minds") return;
+  if (page !== "minds") {
+    if (typeof LEGENDS_OPEN !== "undefined") LEGENDS_OPEN = false;   // IA Legends stays open through a language change
+    return;
+  }
   MINDS_NOTE = null;
   loadMinds();
   mindsTimer = setInterval(() => { if (!document.hidden) refreshMinds(false); }, 15000);
 }
-document.getElementById("langButton").addEventListener("click", () => { if (PAGE === "minds") renderMinds(); });
+document.getElementById("langButton").addEventListener("click", () => { if (PAGE === "minds") renderMinds(); });   // or IA Legends
 showMindsPage(PAGE);

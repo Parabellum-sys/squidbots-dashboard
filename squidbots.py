@@ -73,7 +73,7 @@ import sys
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import botconfig
-from webapp import gm, market, minds, monitor, procinfo, ra, realms, vivant
+from webapp import gm, legends, market, minds, monitor, procinfo, ra, realms, vivant
 
 
 def find_config_dir():
@@ -1355,7 +1355,7 @@ def public_copy(data):
 PRIVATE_JS = re.compile(r"/\* private:start \*/.*?/\* private:end \*/", re.S)
 PRIVATE_HTML = re.compile(r"<!-- private:start -->.*?<!-- private:end -->", re.S)
 # Nothing of the kind may survive into a public file; publishing stops if one does.
-PRIVATE_LEFT = re.compile(r"/api/|private:(?:start|end)|server\.js|minds\.js|"
+PRIVATE_LEFT = re.compile(r"/api/|private:(?:start|end)|server\.js|minds\.js|legends\.js|"
                           r"id=\"(?:settings|feedCard|artPrompt|artPanel|serverPage|marketPage|gmPage|mindsPage)\"")
 # The server pages' script is private; Living world (public since 24/11, read only) needs only its first helpers:
 # the words (SW), ago, coins, the quality colours and getJson, which end where the server's health begins.
@@ -1681,6 +1681,11 @@ def minds_payload(ctx, player="", offset=0):
     return out
 
 
+def legends_store(ctx):
+    """IA Legends of a realm: the shipped list and the player's layer, in its config folder (backups with the settings')."""
+    return legends.Legends(ctx.config_dir, os.path.join(CONFIG_BACKUPS, ctx.realm.key))
+
+
 def minds_write(ctx, changes):
     """The Minds page's settings. The CoA realm: its playerbots.conf, in place (the launcher edits it in place too and never
     writes it again at a start). A launcher realm: its settings.json, which the launcher applies at every start (any key,
@@ -1854,6 +1859,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             for player in payload.get("players") or []:
                 player["zoneName"] = zones.get(player["zone"], "")
             self._json(payload, status)
+        elif path == "/api/legends":
+            status, payload = answer_or_error(lambda: legends_store(ctx).payload())
+            self._json(payload, status)
         elif path == "/api/minds":
             status, payload = answer_or_error(lambda: minds_payload(ctx, first("player") or "", int(first("offset") or 0)))
             self._json(payload, status)
@@ -1961,6 +1969,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return
             status, payload = answer_or_error(lambda: GM.run(ctx, MONITOR._ra_port(ctx.realm), body))
             self._json(payload, status)
+            return
+        if path.startswith("/api/legends/"):
+            if not self._local_only():
+                return
+            try:
+                body = self._body()
+            except ValueError:
+                self._json({"error": "expected a JSON object"}, 400)
+                return
+            payload, errors = legends_store(ctx).change(path[len("/api/legends/"):], body)
+            self._json({"errors": errors} if errors else payload, 400 if errors else 200)
             return
         if path.startswith("/api/minds/"):
             if not self._local_only():

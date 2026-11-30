@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.1 (for CoA Bots 3.4.1)
+
+- **IA Legends (new, from the Minds page)**: the legends the CoA Mind bots know and praise when a player names one. See the list (name, aliases, story, and whether each is shipped, edited, deleted or yours), add, edit, delete, and restore the shipped text. An update only adds the new legends: what you edit or delete stays as you left it, and a deleted legend stays listed, marked deleted. Names are kept to 24 characters, stories to 300, on one line.
+
 ## 3.4.0 (for CoA Bots 3.4)
 
 - **Loot, what became of each epic and rare**: with CoA Economy 3.4, each find the module follows (the bots' epics
