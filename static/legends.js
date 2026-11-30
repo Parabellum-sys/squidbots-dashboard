@@ -36,7 +36,7 @@ const LEGENDS_ERRORS_FR = {
   "A name is needed.": "il faut un nom.", "A few sentences are needed.": "il faut quelques phrases.",
   "At most 24 characters.": "24 caractères au plus.", "At most 24 characters each.": "24 caractères au plus chacun.",
   "At most 5 aliases.": "5 alias au plus.", "At most 300 characters.": "300 caractères au plus.",
-  "No such legend.": "légende introuvable.", "Nothing shipped to restore.": "rien de livré à restaurer.",
+  "No such legend.": "légende introuvable.", "At most 200 legends: delete one first.": "200 légendes au plus : supprimes-en une d’abord.", "Nothing shipped to restore.": "rien de livré à restaurer.",
 };
 let LEGENDS_OPEN = false, LEGENDS = null, LEGENDS_EDIT = null, LEGENDS_NOTE = "";
 const LEGEND_FIELDS = { name: "legendName", aliases: "legendAliases", text: "legendText" };

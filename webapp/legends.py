@@ -20,6 +20,7 @@ from webapp.armory import sql_value
 
 TABLE = "playerbots_coa_mind_legends"
 NAME_MAX, ALIAS_MAX, ALIASES_MAX, TEXT_MAX = 24, 24, 5, 300
+LISTED_MAX = 200    # the module reads at most 200 rows that are not deleted (sorted by slug)
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
 STRIPPED = set('{}[]<>"`\\|')     # the module's list, and "|" which joins the aliases
 
@@ -112,7 +113,8 @@ class Legends:
         return found[0] if found else None
 
     def change(self, action, body, now=None):
-        """add / edit / delete / restore. Returns (payload, errors); errors stops the write."""
+        """add / edit / delete / restore. Returns (payload, errors); errors stops the write. updated_at is always
+        UNIX_TIMESTAMP() (the module's fingerprint); `now` only names an added legend (player-<epoch>)."""
         now = int(now or time.time())
         body = body if isinstance(body, dict) else {}
         slug = str(body.get("key") or "")
@@ -120,13 +122,16 @@ class Legends:
             legend, errors = clean(body)
             if errors:
                 return None, errors
-            slug, n = "user-%d" % now, 2
+            listed = self.query("SELECT COUNT(*) FROM %s WHERE state <> 'deleted'" % self.table)
+            if int(listed[0][0]) >= LISTED_MAX:
+                return None, {"name": "At most %d legends: delete one first." % LISTED_MAX}
+            slug, n = "player-%d" % now, 2
             while self._get(slug):
-                slug, n = "user-%d-%d" % (now, n), n + 1
+                slug, n = "player-%d-%d" % (now, n), n + 1
             self.query("INSERT INTO %s (slug, name, aliases, topo, state, shipped_name, shipped_aliases, shipped_topo, "
-                       "updated_at) VALUES (%s, %s, %s, %s, 'edited', NULL, NULL, NULL, %d)" % (
+                       "updated_at) VALUES (%s, %s, %s, %s, 'edited', NULL, NULL, NULL, UNIX_TIMESTAMP())" % (
                            self.table, sql_value(slug), sql_value(legend["name"]), sql_value("|".join(legend["aliases"])),
-                           sql_value(legend["text"]), now))
+                           sql_value(legend["text"])))
             return self.payload(), None
         if action not in ("edit", "delete", "restore"):
             return None, {"action": "unknown action"}
@@ -140,14 +145,14 @@ class Legends:
             if errors:
                 return None, errors
             back = row.get("shipped") == legend      # edited back to the shipped text: shipped again
-            self.query("UPDATE %s SET name = %s, aliases = %s, topo = %s, state = '%s', updated_at = %d%s" % (
+            self.query("UPDATE %s SET name = %s, aliases = %s, topo = %s, state = '%s', updated_at = UNIX_TIMESTAMP()%s" % (
                 self.table, sql_value(legend["name"]), sql_value("|".join(legend["aliases"])), sql_value(legend["text"]),
-                "shipped" if back else "edited", now, where))
+                "shipped" if back else "edited", where))
         elif action == "delete":
-            self.query("UPDATE %s SET state = 'deleted', updated_at = %d%s" % (self.table, now, where))
+            self.query("UPDATE %s SET state = 'deleted', updated_at = UNIX_TIMESTAMP()%s" % (self.table, where))
         else:
             if "shipped" not in row:
                 return None, {"key": "Nothing shipped to restore."}
             self.query("UPDATE %s SET name = shipped_name, aliases = shipped_aliases, topo = shipped_topo, "
-                       "state = 'shipped', updated_at = %d%s" % (self.table, now, where))
+                       "state = 'shipped', updated_at = UNIX_TIMESTAMP()%s" % (self.table, where))
         return self.payload(), None

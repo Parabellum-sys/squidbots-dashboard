@@ -18,6 +18,7 @@ class FakeMysql:
     def __call__(self, sql):
         sql = sql.replace("acore_playerbots.", "")
         sql = re.sub(r"_utf8mb4 X'([0-9a-f]*)'", r"CAST(X'\1' AS TEXT)", sql)
+        sql = sql.replace("UNIX_TIMESTAMP()", "CAST(strftime('%s', 'now') AS INT)")
         try:
             rows = self.db.execute(sql).fetchall()
         except sqlite3.OperationalError as error:
@@ -93,16 +94,16 @@ class TableTest(unittest.TestCase):
         store.change("edit", {"key": "aldo-rex", "name": "Aldo Rex", "aliases": [], "text": "Mine."})
         store.change("delete", {"key": "mira-vale"})
         got, _ = store.change("add", {"name": "Toma Brin", "aliases": "Toma", "text": "Baked bread for the whole camp."}, now=1700)
-        self.assertEqual(states(got)["user-1700"], "added")
+        self.assertEqual(states(got)["player-1700"], "added")
         got, _ = store.change("add", {"name": "Sela Dorn", "text": "Tamed the storm."}, now=1700)
-        self.assertIn("user-1700-2", states(got))
+        self.assertIn("player-1700-2", states(got))
         db.ship("aldo-rex", "Aldo Rex", "Aldo", "Changed by the update.")
         db.ship("mira-vale", "Mira Vale", "", "Changed too.")
         db.ship("nel-ash", "Nel Ash", "", "A new one.")
         rows = {r["key"]: r for r in store.payload()["rows"]}
         self.assertEqual((rows["aldo-rex"]["state"], rows["aldo-rex"]["text"], rows["aldo-rex"]["shipped"]["text"]),
                          ("edited", "Mine.", "Changed by the update."))
-        self.assertEqual((rows["mira-vale"]["state"], rows["nel-ash"]["state"], rows["user-1700"]["state"]),
+        self.assertEqual((rows["mira-vale"]["state"], rows["nel-ash"]["state"], rows["player-1700"]["state"]),
                          ("deleted", "shipped", "added"))
 
     def test_errors_and_own_legend(self):
@@ -113,11 +114,16 @@ class TableTest(unittest.TestCase):
         self.assertIn("key", store.change("edit", {"key": "nope", "name": "A", "text": "b"})[1])
         self.assertIn("key", store.change("edit", {"key": "x' OR 1=1 --", "name": "A", "text": "b"})[1])
         store.change("add", {"name": "Toma Brin", "text": "Bread."}, now=9)
-        self.assertIn("key", store.change("restore", {"key": "user-9"})[1])
-        got, _ = store.change("delete", {"key": "user-9"})   # the player's own: hidden, the row stays
+        self.assertIn("key", store.change("restore", {"key": "player-9"})[1])
+        got, _ = store.change("delete", {"key": "player-9"})   # the player's own: hidden, the row stays
         self.assertEqual(got["rows"], [])
-        self.assertIn("key", store.change("delete", {"key": "user-9"})[1])
+        self.assertIn("key", store.change("delete", {"key": "player-9"})[1])
         self.assertIn("action", store.change("burn", {})[1])
+        # every write sets updated_at (the module's fingerprint); the module reads 200 rows at most
+        self.assertGreater(int(store.query("SELECT MAX(updated_at) FROM playerbots_coa_mind_legends")[0][0]), 1700000000)
+        for i in range(legends.LISTED_MAX):
+            store.query("INSERT INTO playerbots_coa_mind_legends VALUES ('s%d','N','','t','shipped','N','','t',1)" % i)
+        self.assertIn("name", store.change("add", {"name": "One more", "text": "x"})[1])
 
 
 if __name__ == "__main__":
