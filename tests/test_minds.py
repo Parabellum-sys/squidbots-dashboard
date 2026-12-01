@@ -55,7 +55,7 @@ class SettingsTest(unittest.TestCase):
         for key, value in (("AiPlayerbot.CoaMind.Enable", "2"), ("AiPlayerbot.CoaMind.Url", "https://h"),
                            ("AiPlayerbot.CoaMind.Model", 'a"b'), ("AiPlayerbot.CoaMind.Workers", "x"), ("Other.Key", "1")):
             self.assertIsNone(minds.checked(key, value)[0], key)
-        self.assertEqual(len(minds.KEYS), 18)
+        self.assertEqual(len(minds.KEYS), 19)
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Enable"][2], "0")      # off unless the player turns it on
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Model"][2], "gemma3n:e4b")   # contract 317fed55: 8 to 12 GB cards
 

@@ -50,14 +50,16 @@ KEYS = [
      "More context needs more memory on the Ollama machine."),
     ("AiPlayerbot.CoaMind.LogConversations", "bool", "0", None, None, "Show the conversations here",
      "The players' words and the bots' answers, on this private page only. Off by default."),    # CoA Bots 3.5 (coamind-35 playerbots.conf.dist; CoaLiveConfig.cpp clamps RaidRepliesMax to 1-3, Min to 1-Max)
+    ("AiPlayerbot.CoaMind.Guild", "bool", "1", None, None, "My guild's bots answer me in /g",
+     "The bots of your guild answer your guild chat; they know your rank."),
     ("AiPlayerbot.CoaMind.IncludeAlts", "bool", "1", None, None, "My alts talk with IA MIND+",
-     "Your own alts (the bots of your account you play with) answer you with the model too. A command stays a command."),
+     "Your own alts in your group talk with IA MIND+ like the realm's bots (0: commands only, as before)."),
     ("AiPlayerbot.CoaMind.AltPersonality", "bool", "1", None, None, "My alts have a personality",
-     "A mood drawn the first time an alt talks to you, and your own words for it (Alts' personality, below)."),
+     "Your alts get an RP side: a mood, and your own words for them (200 characters), edited here."),
     ("AiPlayerbot.CoaMind.RaidRepliesMax", "int", "3", 1, 3, "Bots answering a line to the whole raid, at most",
-     "In raid or battleground chat (10 or more), a line to everyone: up to this many bots answer. 1: one bot, as before."),
+     "Most bots that answer one raid or battleground line to everyone (1: one bot, as before)."),
     ("AiPlayerbot.CoaMind.RaidRepliesMin", "int", "2", 1, 3, "Bots answering a line to the whole raid, surely",
-     "Of those, this many surely answer. Never more than the line above."),
+     "Bots that surely answer a raid line to everyone, from 10 members (within RaidRepliesMax)."),
 ]
 BY_KEY = {row[0]: row for row in KEYS}
 URL = re.compile(r"^http://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(:\d{1,5})?$")

@@ -54,7 +54,9 @@ class AltRpTest(unittest.TestCase):
         self.assertTrue(missing.payload()["missing"])
 
     def test_filter_warnings(self):
-        self.assertEqual(legends.warnings("Hates bots. A SquidBots fan, a robot, bothered."), ["bot"])
+        self.assertEqual(legends.warnings("Hates BOTS."), ["bot"])
+        self.assertEqual(legends.warnings("A robot."), ["bot"])                 # in the module's list too
+        self.assertEqual(legends.warnings("A SquidBots fan, bothered, l'ébot, bot2."), [])
         self.assertEqual(legends.warnings("Short. " + "y" * 111 + "."), ["sentence"])
         self.assertEqual(legends.warnings("x" * 100 + ". " + "y" * 100 + "!"), [])
 

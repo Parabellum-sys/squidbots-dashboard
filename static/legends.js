@@ -44,8 +44,8 @@ const LEGENDS_ERRORS_FR = {
 };
 // The module's reply filter (webapp/legends.py warnings()): the word bot(s), a sentence past 110 characters.
 function filterWarnings(text) {
-  const found = /\bbots?\b/i.test(text || "") ? ["bot"] : [];
-  if (String(text || "").split(/(?<=[.!?…])\s+/).some(s => s.length > 110)) found.push("sentence");
+  const found = /(?<![A-Za-z0-9\u0080-\u{10ffff}])(?:ro)?bots?(?![A-Za-z0-9\u0080-\u{10ffff}])/iu.test(text || "") ? ["bot"] : [];
+  if (String(text || "").split(/(?<=[.!?])\s+/).some(s => [...s].length > 110)) found.push("sentence");
   return found;
 }
 function warningsText(words, found) { return found.map(k => "⚠ " + words[k]).join(" · "); }

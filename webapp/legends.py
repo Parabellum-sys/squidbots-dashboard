@@ -32,12 +32,13 @@ def _line(value, limit):
     return text, len(text) > limit
 
 
-# What the module's reply filter refuses in game (CoA Bots 3.4.1): the word bot(s), and a sentence past 110 characters.
-# A warning only: the text is saved, the module drops it (legend) or ignores it (alt) at reading. static/legends.js
-# repeats the same rule while typing.
-BOT_WORD = re.compile(r"\bbots?\b", re.I)
+# The module's reply filter (CoA IA MIND, 01/12: CoaMind::Banned, legends_sql.py). A word is a run of [a-z0-9] or of
+# non-ASCII letters; a banned word must be the whole word: "bot", "BOTS", "robot" are refused, "bothered" and
+# "SquidBots" pass. Sentences are cut after . ! or ?; past 110 characters (code points) one is flagged. A warning
+# only: the text is saved, the module drops it (legend) or ignores it (alt). static/legends.js repeats the rule.
+BOT_WORD = re.compile(r"(?<![A-Za-z0-9\u0080-\U0010ffff])(?:ro)?bots?(?![A-Za-z0-9\u0080-\U0010ffff])", re.I)
 SENTENCE_MAX = 110
-SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
 def warnings(text):
