@@ -4,7 +4,7 @@ they play as his bots (AiPlayerbot.CoaMind.IncludeAlts). Contract fixed by CoA I
   acore_playerbots.playerbots_coa_mind_alt_rp: guid INT PK (characters.guid) | account INT (characters.account)
   | mood VARCHAR(16): one of MOODS, or empty | text VARCHAR(200) one line | state ENUM('auto','edited','off')
   | updated_at INT
-The server adds a row with a random mood ('auto') the first time an alt talks to its player, never rewrites an
+The server adds a row with a random mood ('auto') when an alt joins its player's group, never rewrites an
 'edited' one, and reads the table again when its fingerprint changes (every 60 s; .coamind reload at once). A text its
 reply filter refuses is ignored (the alt keeps its mood alone). Every value goes into SQL as a hex literal.
 """
@@ -36,7 +36,7 @@ def clean(body):
 
 class AltRp:
     """The player's characters (accounts that are not bots nor the auction house) that have a profile: the server makes
-    it ('auto') when the alt first talks to its player; the page lists, edits ('edited') or turns it off ('off').
+    it ('auto') when the alt joins its player's group; the page lists, edits ('edited') or turns it off ('off').
     query: squidbots.mysql; db: the realm's databases (characters, auth, playerbots); bots: the bot accounts' LIKE."""
 
     def __init__(self, query, db, bots):
@@ -64,7 +64,7 @@ class AltRp:
         for guid, account, name, level, cls, race, username in alts:
             row = rp.get(guid)
             if not row:
-                continue        # the server makes the profile the first time the alt talks to its player
+                continue        # the server makes the profile when the alt joins its player's group
             mood, text, state, at = row[1], row[2], row[3], row[4]
             out["rows"].append({"guid": int(guid), "name": name, "level": int(level), "cls": int(cls), "race": int(race),
                                 "account": username, "mood": mood if mood in MOODS else "", "text": text if text != "NULL" else "",
