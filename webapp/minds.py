@@ -60,8 +60,22 @@ KEYS = [
      "Most bots that answer one raid or battleground line to everyone (1: one bot, as before)."),
     ("AiPlayerbot.CoaMind.RaidRepliesMin", "int", "2", 1, 3, "Bots answering a line to the whole raid, surely",
      "Bots that surely answer a raid line to everyone, from 10 members (within RaidRepliesMax)."),
+    # AltChatter (CoA IA MIND 6179749a): the server raises Max to Min when it is lower
+    ("AiPlayerbot.CoaMind.AltChatter", "bool", "1", None, None, "My alts chat in party now and then",
+     "In a party (not a raid) with your own alts, now and then ONE alt says a short line of its own in party chat, in its "
+     "character (AltPersonality), in your language: the zone, its level, what the group does. Never in a fight, never "
+     "within a minute of your own line, never twice in a row the same alt; with the model cold or busy, the turn is "
+     "skipped (no bank line). Needs AiPlayerbot.CoaMind.IncludeAlts = 1 and AltPersonality = 1."),
+    ("AiPlayerbot.CoaMind.AltChatterMinMinutes", "int", "5", 1, 60, "Alts' chatter: shortest wait (minutes)",
+     "The wait between two of these lines in one party, drawn each time between Min and Max minutes."),
+    ("AiPlayerbot.CoaMind.AltChatterMaxMinutes", "int", "10", 1, 120, "Alts' chatter: longest wait (minutes)",
+     "The wait between two of these lines in one party, drawn each time between Min and Max minutes."),
 ]
 BY_KEY = {row[0]: row for row in KEYS}
+# (Min, Max, the one the module moves) pairs: Min never above Max. RaidReplies: Min goes down to Max (CoaLiveConfig.cpp);
+# AltChatter: Max goes up to Min (CoA IA MIND, 01/12).
+MIN_MAX = [("AiPlayerbot.CoaMind.RaidRepliesMin", "AiPlayerbot.CoaMind.RaidRepliesMax", "min"),
+           ("AiPlayerbot.CoaMind.AltChatterMinMinutes", "AiPlayerbot.CoaMind.AltChatterMaxMinutes", "max")]
 URL = re.compile(r"^http://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(:\d{1,5})?$")
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 NAME = re.compile(r"^[^\W\d_]{2,12}$")       # a character's name: letters only (accents too)
@@ -163,12 +177,13 @@ def write_settings(conf_dir, changes, backup_dir):
             errors[key] = problem
         else:
             values[key] = text
-    low, high = "AiPlayerbot.CoaMind.RaidRepliesMin", "AiPlayerbot.CoaMind.RaidRepliesMax"
-    if not errors and (low in values or high in values):   # the module takes Min down to Max: the file says so too
-        now = {row["key"]: row["value"] for row in read_settings(conf_dir)["settings"]}
-        top = int(values.get(high, now.get(high) or 3))
-        if int(values.get(low, now.get(low) or 2)) > top:
-            values[low] = str(top)
+    for low, high, moved in MIN_MAX:   # what the module does with Min above Max, the file says too
+        if not errors and (low in values or high in values):
+            now = {row["key"]: row["value"] for row in read_settings(conf_dir)["settings"]}
+            top = int(values.get(high, now.get(high) or BY_KEY[high][2]))
+            bottom = int(values.get(low, now.get(low) or BY_KEY[low][2]))
+            if bottom > top:
+                values.update({low: str(top)} if moved == "min" else {high: str(bottom)})
     if errors or not values:
         return {}, None, errors or {"": "nothing to write"}
     path = os.path.join(conf_dir or "", PLAYERBOTS)

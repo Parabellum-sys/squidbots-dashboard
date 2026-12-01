@@ -55,7 +55,7 @@ class SettingsTest(unittest.TestCase):
         for key, value in (("AiPlayerbot.CoaMind.Enable", "2"), ("AiPlayerbot.CoaMind.Url", "https://h"),
                            ("AiPlayerbot.CoaMind.Model", 'a"b'), ("AiPlayerbot.CoaMind.Workers", "x"), ("Other.Key", "1")):
             self.assertIsNone(minds.checked(key, value)[0], key)
-        self.assertEqual(len(minds.KEYS), 19)
+        self.assertEqual(len(minds.KEYS), 22)
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Enable"][2], "0")      # off unless the player turns it on
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Model"][2], "gemma3n:e4b")   # contract 317fed55: 8 to 12 GB cards
 
@@ -88,6 +88,12 @@ class SettingsTest(unittest.TestCase):
         rows = {r["key"]: r["value"] for r in minds.read_settings(folder)["settings"]}
         self.assertEqual((rows["AiPlayerbot.CoaMind.RaidRepliesMax"], rows["AiPlayerbot.CoaMind.RaidRepliesMin"],
                           rows["AiPlayerbot.CoaMind.IncludeAlts"]), ("1", "1", "0"))
+        # AltChatter: the server raises Max to Min
+        minds.write_settings(folder, {"AiPlayerbot.CoaMind.AltChatterMinMinutes": "30", "AiPlayerbot.CoaMind.AltChatterMaxMinutes": "200"},
+                             os.path.join(folder, "backups"))
+        minds.write_settings(folder, {"AiPlayerbot.CoaMind.AltChatterMaxMinutes": "7"}, os.path.join(folder, "backups"))
+        chat = {r["key"]: r["value"] for r in minds.read_settings(folder)["settings"]}
+        self.assertEqual((chat["AiPlayerbot.CoaMind.AltChatterMinMinutes"], chat["AiPlayerbot.CoaMind.AltChatterMaxMinutes"]), ("30", "30"))
         minds.write_settings(folder, {"AiPlayerbot.CoaMind.RaidRepliesMin": "9"}, os.path.join(folder, "backups"))
         self.assertEqual({r["key"]: r["value"] for r in minds.read_settings(folder)["settings"]}["AiPlayerbot.CoaMind.RaidRepliesMin"], "1")
 
