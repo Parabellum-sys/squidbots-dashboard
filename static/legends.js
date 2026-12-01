@@ -17,6 +17,7 @@ const LEGENDS_WORDS = {
     confirmDelete: name => "Delete the legend " + name + "? It stays in the list, marked deleted, and can be restored.",
     confirmOwn: name => "Delete your legend " + name + "? It was not shipped, so it cannot be restored.",
     whenApplied: "The bots read the list again within a minute: no restart needed.",
+    warn: { bot: "the word “bot” is refused in game: the bots will not use this story", sentence: "a sentence over 110 characters is refused in game: cut it in two" },
   },
   fr: {
     open: "IA Legends", back: "← Minds", title: "IA Legends",
@@ -31,6 +32,7 @@ const LEGENDS_WORDS = {
     confirmDelete: name => "Supprimer la légende " + name + " ? Elle reste dans la liste, marquée supprimée, et peut être restaurée.",
     confirmOwn: name => "Supprimer ta légende " + name + " ? Elle n’était pas livrée : elle ne pourra pas être restaurée.",
     whenApplied: "Les bots relisent la liste en moins d’une minute : pas besoin de redémarrer.",
+    warn: { bot: "le mot « bot » est refusé en jeu : les bots n’utiliseront pas cette histoire", sentence: "une phrase de plus de 110 caractères est refusée en jeu : coupe-la en deux" },
   },
 };
 // The server's messages (webapp/legends.py), in French; the limits are the module's.
@@ -40,6 +42,13 @@ const LEGENDS_ERRORS_FR = {
   "At most 5 aliases.": "5 alias au plus.", "At most 300 characters.": "300 caractères au plus.",
   "No such legend.": "légende introuvable.", "At most 200 legends: delete one first.": "200 légendes au plus : supprimes-en une d’abord.", "Nothing shipped to restore.": "rien de livré à restaurer.",
 };
+// The module's reply filter (webapp/legends.py warnings()): the word bot(s), a sentence past 110 characters.
+function filterWarnings(text) {
+  const found = /\bbots?\b/i.test(text || "") ? ["bot"] : [];
+  if (String(text || "").split(/(?<=[.!?…])\s+/).some(s => s.length > 110)) found.push("sentence");
+  return found;
+}
+function warningsText(words, found) { return found.map(k => "⚠ " + words[k]).join(" · "); }
 let LEGENDS_OPEN = false, LEGENDS = null, LEGENDS_EDIT = null, LEGENDS_NOTE = "";
 const LEGEND_FIELDS = { name: "legendName", aliases: "legendAliases", text: "legendText" };
 
@@ -56,7 +65,8 @@ function legendForm(w, row, id) {
     + value("aliases") + '" title="' + esc(w.asWritten) + '"><span class="meta" title="' + esc(w.asWritten) + '">' + esc(w.aliasesHelp)
     + " · " + esc(w.asWritten) + "</span></label>"
     + '<label class="mind-field legend-text"><b>' + esc(w.text) + '</b><textarea data-legend="text" rows="3" maxlength="' + lim.text + '">' + value("text")
-    + '</textarea><span class="meta"><span data-legend-left>' + esc(w.left(lim.text - (row ? row.text.length : 0))) + "</span> · " + esc(w.textHelp) + "</span></label>"
+    + '</textarea><span class="meta"><span data-legend-left>' + esc(w.left(lim.text - (row ? row.text.length : 0))) + "</span> · " + esc(w.textHelp) + '</span><span class="warn" data-legend-warn>'
+    + esc(warningsText(w.warn, filterWarnings(row ? row.text : ""))) + "</span></label>"
     + '<div class="mind-row"><button class="btn" type="button" data-legend-save="' + esc(id) + '">' + esc(row ? w.save : w.add) + "</button>"
     + (row ? '<button class="btn small" type="button" data-legend-cancel="1">' + esc(w.cancel) + "</button>" : "") + "</div></div>";
 }
@@ -64,12 +74,13 @@ function legendRow(w, r) {
   if (LEGENDS_EDIT === r.key) return '<tr><td colspan="5">' + legendForm(w, r, r.key) + "</td></tr>";
   const restore = r.shipped && r.state !== "shipped"
     ? '<button class="btn small" type="button" data-legend-restore="' + esc(r.key) + '">' + esc(w.restore) + "</button>" : "";
+  const warned = r.state !== "deleted" && (r.warnings || []).length ? '<div class="warn">' + esc(warningsText(w.warn, r.warnings)) + "</div>" : "";
   const shipped = r.shipped && r.state === "edited" ? '<div class="meta">' + esc(w.shippedText + r.shipped.text) + "</div>" : "";
   const actions = r.state === "deleted" ? restore
     : '<button class="btn small" type="button" data-legend-edit="' + esc(r.key) + '">' + esc(w.edit) + "</button>"
       + '<button class="btn small" type="button" data-legend-delete="' + esc(r.key) + '">' + esc(w.del) + "</button>" + restore;
   return '<tr class="legend-' + esc(r.state) + '"><td><b>' + esc(r.name) + "</b></td><td>" + esc(r.aliases.join(", ")) + "</td><td>"
-    + esc(r.text) + shipped + '</td><td><span class="legend-state legend-state-' + esc(r.state) + '">' + esc(w.states[r.state] || r.state)
+    + esc(r.text) + warned + shipped + '</td><td><span class="legend-state legend-state-' + esc(r.state) + '">' + esc(w.states[r.state] || r.state)
     + '</span></td><td class="legend-actions">' + actions + "</td></tr>";
 }
 function renderLegends() {
@@ -148,4 +159,6 @@ document.addEventListener("input", event => {
   if (!LEGENDS_OPEN || event.target.dataset.legend !== "text") return;
   const left = event.target.closest("label").querySelector("[data-legend-left]");
   if (left) left.textContent = legendsWords().left(LEGENDS.limits.text - event.target.value.length);
+  const warn = event.target.closest("label").querySelector("[data-legend-warn]");
+  if (warn) warn.textContent = warningsText(legendsWords().warn, filterWarnings(event.target.value));
 });

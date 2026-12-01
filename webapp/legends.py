@@ -32,6 +32,23 @@ def _line(value, limit):
     return text, len(text) > limit
 
 
+# What the module's reply filter refuses in game (CoA Bots 3.4.1): the word bot(s), and a sentence past 110 characters.
+# A warning only: the text is saved, the module drops it (legend) or ignores it (alt) at reading. static/legends.js
+# repeats the same rule while typing.
+BOT_WORD = re.compile(r"\bbots?\b", re.I)
+SENTENCE_MAX = 110
+SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
+
+
+def warnings(text):
+    """The filter's reasons to refuse this text: ["bot"] and/or ["sentence"], or []."""
+    text = str(text or "")
+    found = ["bot"] if BOT_WORD.search(text) else []
+    if any(len(s) > SENTENCE_MAX for s in SENTENCE_END.split(text)):
+        found.append("sentence")
+    return found
+
+
 def clean(entry):
     """(legend, errors): name, aliases and text bounded and on one line. errors: field -> message (English)."""
     entry = entry if isinstance(entry, dict) else {}
@@ -86,6 +103,7 @@ def row_of(fields):
     row["state"] = "added" if state == "edited" and s_name is None else state
     if state == "deleted":
         row.update(row["shipped"])                   # a tombstone shows what Restore brings back
+    row["warnings"] = warnings(row["text"])
     return row
 
 

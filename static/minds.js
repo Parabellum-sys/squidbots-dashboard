@@ -164,10 +164,11 @@ function renderMinds() {
     + '<div class="mind-row"><button class="btn" type="button" id="mindSave"' + (MINDS.file ? "" : " disabled") + ">" + esc(w.save) + "</button>"
     + (MINDS.console && MINDS.running ? '<button class="btn small" type="button" id="mindReload">' + esc(w.applyNow) + "</button>" : "")
     + '<span class="meta" id="mindNote">' + esc(MINDS_NOTE || "") + "</span></div></section>";
-  host.innerHTML = legends + connection + settings
+  host.innerHTML = legends + connection + settings + '<div id="mindAlts"></div>'
     + '<div class="mind-row"><button class="btn small" type="button" id="mindRefresh">' + esc(w.refresh) + "</button>"
     + '<span class="meta" id="mindFresh">' + esc(mindsFreshText(w)) + "</span></div>"
     + '<div id="mindState">' + mindsState(w) + '</div><div id="mindMemory">' + mindsMemory(w) + "</div>";
+  if (typeof renderAlts === "function") { if (ALTS) renderAlts(); else loadAlts(); }   // static/alts.js
 }
 
 let MINDS_FRESH = null;   // when the state and the memory were last read
@@ -323,6 +324,7 @@ function showMindsPage(page) {
     return;
   }
   MINDS_NOTE = null;
+  if (typeof ALTS !== "undefined") ALTS = null;   // the alts' card reads its table again
   loadMinds();
   mindsTimer = setInterval(() => { if (!document.hidden) refreshMinds(false); }, 15000);
 }

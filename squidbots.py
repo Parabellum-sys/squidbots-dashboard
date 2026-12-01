@@ -73,7 +73,7 @@ import sys
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import botconfig
-from webapp import gm, legends, market, minds, monitor, procinfo, ra, realms, vivant
+from webapp import altrp, gm, legends, market, minds, monitor, procinfo, ra, realms, vivant
 
 
 def find_config_dir():
@@ -1355,7 +1355,7 @@ def public_copy(data):
 PRIVATE_JS = re.compile(r"/\* private:start \*/.*?/\* private:end \*/", re.S)
 PRIVATE_HTML = re.compile(r"<!-- private:start -->.*?<!-- private:end -->", re.S)
 # Nothing of the kind may survive into a public file; publishing stops if one does.
-PRIVATE_LEFT = re.compile(r"/api/|private:(?:start|end)|server\.js|minds\.js|legends\.js|"
+PRIVATE_LEFT = re.compile(r"/api/|private:(?:start|end)|server\.js|minds\.js|legends\.js|alts\.js|"
                           r"id=\"(?:settings|feedCard|artPrompt|artPanel|serverPage|marketPage|gmPage|mindsPage)\"")
 # The server pages' script is private; Living world (public since 24/11, read only) needs only its first helpers:
 # the words (SW), ago, coins, the quality colours and getJson, which end where the server's health begins.
@@ -1686,6 +1686,12 @@ def legends_store(ctx):
     return legends.Legends(mysql, dict(ctx.db, playerbots=ctx.db.get("playerbots") or DB.get("playerbots") or "acore_playerbots"))
 
 
+def alts_store(ctx):
+    """The alts' personality (CoA Bots 3.5): the player's characters and the module's alt_rp table."""
+    return altrp.AltRp(mysql, dict(ctx.db, playerbots=ctx.db.get("playerbots") or DB.get("playerbots") or "acore_playerbots"),
+                       ctx.bot_like)
+
+
 def minds_write(ctx, changes):
     """The Minds page's settings. The CoA realm: its playerbots.conf, in place (the launcher edits it in place too and never
     writes it again at a start). A launcher realm: its settings.json, which the launcher applies at every start (any key,
@@ -1862,6 +1868,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif path == "/api/legends":
             status, payload = answer_or_error(lambda: legends_store(ctx).payload())
             self._json(payload, status)
+        elif path == "/api/alts":
+            status, payload = answer_or_error(lambda: alts_store(ctx).payload())
+            self._json(payload, status)
         elif path == "/api/minds":
             status, payload = answer_or_error(lambda: minds_payload(ctx, first("player") or "", int(first("offset") or 0)))
             self._json(payload, status)
@@ -1979,6 +1988,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._json({"error": "expected a JSON object"}, 400)
                 return
             payload, errors = legends_store(ctx).change(path[len("/api/legends/"):], body)
+            self._json({"errors": errors} if errors else payload, 400 if errors else 200)
+            return
+        if path.startswith("/api/alts/"):
+            if not self._local_only():
+                return
+            try:
+                body = self._body()
+            except ValueError:
+                self._json({"error": "expected a JSON object"}, 400)
+                return
+            payload, errors = alts_store(ctx).change(path[len("/api/alts/"):], body)
             self._json({"errors": errors} if errors else payload, 400 if errors else 200)
             return
         if path.startswith("/api/minds/"):
