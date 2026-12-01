@@ -81,7 +81,9 @@ const MINDS_LABELS_FR = {
   "AiPlayerbot.CoaMind.MemoryDays": "Souvenirs gardés (jours)", "AiPlayerbot.CoaMind.Temperature": "Température",
   "AiPlayerbot.CoaMind.NumPredict": "Réponse la plus longue (tokens)", "AiPlayerbot.CoaMind.NumCtx": "Contexte du modèle (tokens)",
   "AiPlayerbot.CoaMind.LogConversations": "Montrer les conversations ici",
-  "AiPlayerbot.CoaMind.KeepAliveMinutes": "Libérer la carte graphique après (minutes sans conversation)",
+  "AiPlayerbot.CoaMind.KeepAliveMinutes": "Libérer la carte graphique après (minutes sans conversation)",  "AiPlayerbot.CoaMind.IncludeAlts": "Mes alts parlent avec IA MIND+", "AiPlayerbot.CoaMind.AltPersonality": "Mes alts ont une personnalité",
+  "AiPlayerbot.CoaMind.RaidRepliesMax": "Bots qui répondent à une ligne à tout le raid, au plus",
+  "AiPlayerbot.CoaMind.RaidRepliesMin": "Bots qui répondent à une ligne à tout le raid, à coup sûr",
 };
 let MINDS = null, MINDS_MODELS = null, MINDS_TEST = null, MINDS_NOTE = null, MINDS_PLAYER = "", MINDS_OFFSET = 0, mindsTimer = null;
 

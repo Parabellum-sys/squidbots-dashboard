@@ -26,8 +26,10 @@ def realm(table=True):
 class AltRpTest(unittest.TestCase):
     def test_list_edit_auto_off(self):
         db, store = realm()
+        self.assertEqual(store.payload()["rows"], [])            # no profile until the server makes one
+        db("INSERT INTO playerbots_coa_mind_alt_rp VALUES (11, 1, 'joker', '', 'auto', 5), (12, 1, 'shy', '', 'auto', 5)")
         got = store.payload()
-        self.assertEqual([(r["name"], r["state"]) for r in got["rows"]], [("Brumgar", "none"), ("Elia", "none")])
+        self.assertEqual([(r["name"], r["state"], r["mood"]) for r in got["rows"]], [("Brumgar", "auto", "joker"), ("Elia", "auto", "shy")])
         got, errors = store.change("edit", {"guid": 11, "mood": "grumpy", "text": "Never pleased,\nteasing."})
         self.assertIsNone(errors)
         brum = got["rows"][0]

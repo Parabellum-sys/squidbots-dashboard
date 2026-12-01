@@ -49,7 +49,15 @@ KEYS = [
     ("AiPlayerbot.CoaMind.NumCtx", "int", "4096", 1024, 32768, "Model context (tokens)",
      "More context needs more memory on the Ollama machine."),
     ("AiPlayerbot.CoaMind.LogConversations", "bool", "0", None, None, "Show the conversations here",
-     "The players' words and the bots' answers, on this private page only. Off by default."),
+     "The players' words and the bots' answers, on this private page only. Off by default."),    # CoA Bots 3.5 (coamind-35 playerbots.conf.dist; CoaLiveConfig.cpp clamps RaidRepliesMax to 1-3, Min to 1-Max)
+    ("AiPlayerbot.CoaMind.IncludeAlts", "bool", "1", None, None, "My alts talk with IA MIND+",
+     "Your own alts (the bots of your account you play with) answer you with the model too. A command stays a command."),
+    ("AiPlayerbot.CoaMind.AltPersonality", "bool", "1", None, None, "My alts have a personality",
+     "A mood drawn the first time an alt talks to you, and your own words for it (Alts' personality, below)."),
+    ("AiPlayerbot.CoaMind.RaidRepliesMax", "int", "3", 1, 3, "Bots answering a line to the whole raid, at most",
+     "In raid or battleground chat (10 or more), a line to everyone: up to this many bots answer. 1: one bot, as before."),
+    ("AiPlayerbot.CoaMind.RaidRepliesMin", "int", "2", 1, 3, "Bots answering a line to the whole raid, surely",
+     "Of those, this many surely answer. Never more than the line above."),
 ]
 BY_KEY = {row[0]: row for row in KEYS}
 URL = re.compile(r"^http://([A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(:\d{1,5})?$")
@@ -153,6 +161,12 @@ def write_settings(conf_dir, changes, backup_dir):
             errors[key] = problem
         else:
             values[key] = text
+    low, high = "AiPlayerbot.CoaMind.RaidRepliesMin", "AiPlayerbot.CoaMind.RaidRepliesMax"
+    if not errors and (low in values or high in values):   # the module takes Min down to Max: the file says so too
+        now = {row["key"]: row["value"] for row in read_settings(conf_dir)["settings"]}
+        top = int(values.get(high, now.get(high) or 3))
+        if int(values.get(low, now.get(low) or 2)) > top:
+            values[low] = str(top)
     if errors or not values:
         return {}, None, errors or {"": "nothing to write"}
     path = os.path.join(conf_dir or "", PLAYERBOTS)

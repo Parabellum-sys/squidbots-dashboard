@@ -55,7 +55,7 @@ class SettingsTest(unittest.TestCase):
         for key, value in (("AiPlayerbot.CoaMind.Enable", "2"), ("AiPlayerbot.CoaMind.Url", "https://h"),
                            ("AiPlayerbot.CoaMind.Model", 'a"b'), ("AiPlayerbot.CoaMind.Workers", "x"), ("Other.Key", "1")):
             self.assertIsNone(minds.checked(key, value)[0], key)
-        self.assertEqual(len(minds.KEYS), 14)
+        self.assertEqual(len(minds.KEYS), 18)
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Enable"][2], "0")      # off unless the player turns it on
         self.assertEqual(minds.BY_KEY["AiPlayerbot.CoaMind.Model"][2], "gemma3n:e4b")   # contract 317fed55: 8 to 12 GB cards
 
@@ -82,6 +82,14 @@ class SettingsTest(unittest.TestCase):
         self.assertTrue(minds.write_settings(folder, {"AiPlayerbot.CoaMind.Enable": "0", "AiPlayerbot.CoaMind.Url": "https://x"},
                                              os.path.join(folder, "backups"))[2])
         self.assertEqual(open(path, newline="").read(), before)
+        # 3.5: RaidRepliesMin never above RaidRepliesMax (the module takes it down: the file says so too)
+        minds.write_settings(folder, {"AiPlayerbot.CoaMind.RaidRepliesMax": "1", "AiPlayerbot.CoaMind.IncludeAlts": "0"},
+                             os.path.join(folder, "backups"))
+        rows = {r["key"]: r["value"] for r in minds.read_settings(folder)["settings"]}
+        self.assertEqual((rows["AiPlayerbot.CoaMind.RaidRepliesMax"], rows["AiPlayerbot.CoaMind.RaidRepliesMin"],
+                          rows["AiPlayerbot.CoaMind.IncludeAlts"]), ("1", "1", "0"))
+        minds.write_settings(folder, {"AiPlayerbot.CoaMind.RaidRepliesMin": "9"}, os.path.join(folder, "backups"))
+        self.assertEqual({r["key"]: r["value"] for r in minds.read_settings(folder)["settings"]}["AiPlayerbot.CoaMind.RaidRepliesMin"], "1")
 
 
 class StateAndMemoryTest(unittest.TestCase):

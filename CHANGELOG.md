@@ -3,6 +3,9 @@
 ## 3.4.1 (for CoA Bots 3.4.1)
 
 - **IA Legends (new, from the Minds page)**: the legends the CoA Mind bots know and praise when a player names one. See the list (name, aliases, story, and whether each is shipped, edited, deleted or yours), add, edit, delete, and restore the shipped text. An update only adds the new legends: what you edit or delete stays as you left it, and a deleted legend stays listed, marked deleted. Names are kept to 24 characters, stories to 300, on one line; the bots read the list again within a minute.
+- **IA Legends, warnings**: a story with the word "bot" or a sentence over 110 characters is flagged while you type and in the list: the reply filter refuses them in game.
+- **Alts' personality (new, on the Minds page)**: when one of your own alts first talks to you, the server gives it a profile with a random mood. The page lists these profiles: pick one of 8 moods (grumpy, kind, joker, shy, proud, curious, stoic, cheerful), write a few words of role play (200 characters, one line) or click a ready-made one, save, set it back to random, or turn it off. Your alts take it within a minute, or at once through the console.
+- **Minds, new settings**: My alts talk with IA MIND+ (IncludeAlts), My alts have a personality (AltPersonality), and how many bots answer a line to the whole raid (RaidRepliesMax 1 to 3, RaidRepliesMin never above it).
 
 ## 3.4.0 (for CoA Bots 3.4)
 

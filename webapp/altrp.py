@@ -35,7 +35,8 @@ def clean(body):
 
 
 class AltRp:
-    """The player's characters (accounts that are not bots nor the auction house) with their personality row.
+    """The player's characters (accounts that are not bots nor the auction house) that have a profile: the server makes
+    it ('auto') when the alt first talks to its player; the page lists, edits ('edited') or turns it off ('off').
     query: squidbots.mysql; db: the realm's databases (characters, auth, playerbots); bots: the bot accounts' LIKE."""
 
     def __init__(self, query, db, bots):
@@ -62,7 +63,9 @@ class AltRp:
             rp, out["missing"] = {}, True
         for guid, account, name, level, cls, race, username in alts:
             row = rp.get(guid)
-            mood, text, state, at = (row[1], row[2], row[3], row[4]) if row else ("", "", "none", "0")
+            if not row:
+                continue        # the server makes the profile the first time the alt talks to its player
+            mood, text, state, at = row[1], row[2], row[3], row[4]
             out["rows"].append({"guid": int(guid), "name": name, "level": int(level), "cls": int(cls), "race": int(race),
                                 "account": username, "mood": mood if mood in MOODS else "", "text": text if text != "NULL" else "",
                                 "state": state if state in ("auto", "edited", "off") else "none", "at": int(at or 0),
